@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+local.properties
+dist/
+release.keystore
+*.jks
+*.keystore
+.idea/
+*.iml
+app/src/main/assets/vosk-model-en.zip
