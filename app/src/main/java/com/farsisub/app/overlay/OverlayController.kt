@@ -1,0 +1,416 @@
+package com.farsisub.app.overlay
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.util.DisplayMetrics
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
+import com.farsisub.app.Prefs
+import com.farsisub.app.R
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Real Android overlay (TYPE_APPLICATION_OVERLAY) showing live Persian subtitles.
+ * Supports dragging, corner resizing, collapse to a bubble, close, opacity, colors and text size.
+ */
+class OverlayController(
+    private val context: Context,
+    private val prefs: Prefs,
+    private val onCloseClicked: () -> Unit
+) {
+    private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val density = context.resources.displayMetrics.density
+
+    private val subtitleView: View = LayoutInflater.from(context).inflate(R.layout.overlay_subtitle, null)
+    private val bubbleView: View = LayoutInflater.from(context).inflate(R.layout.overlay_bubble, null)
+
+    private val tvPersian: TextView = subtitleView.findViewById(R.id.tvPersian)
+    private val tvEnglish: TextView = subtitleView.findViewById(R.id.tvEnglish)
+    private val tvHandle: TextView = subtitleView.findViewById(R.id.tvHandle)
+    private val btnCollapse: TextView = subtitleView.findViewById(R.id.btnCollapse)
+    private val btnClose: TextView = subtitleView.findViewById(R.id.btnClose)
+    private val resizeHandle: TextView = subtitleView.findViewById(R.id.resizeHandle)
+    private val bubbleText: TextView = bubbleView.findViewById(R.id.bubbleText)
+
+    private var subtitleParams: WindowManager.LayoutParams? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var subtitleAttached: Boolean = false
+    private var bubbleAttached: Boolean = false
+    private var collapsed: Boolean = false
+    private var destroyed: Boolean = false
+
+    private var lastEnglish: String = ""
+    private var lastPersian: String = "…"
+
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        if (!destroyed) mainHandler.post { applyAppearance() }
+    }
+
+    init {
+        prefs.registerListener(prefsListener)
+        setupTouchHandlers()
+    }
+
+    /** Adds the subtitle window if overlay permission exists. Must run on the main thread. */
+    fun show(): Boolean {
+        if (destroyed) return false
+        collapsed = false
+        return attachSubtitle()
+    }
+
+    /** Re-adds a window that an OEM removed when the screen was locked or another app opened. */
+    fun ensureVisible(): Boolean {
+        if (destroyed) return false
+        return if (collapsed) {
+            if (bubbleAttached) true else (attachBubble() || attachSubtitle())
+        } else {
+            attachSubtitle()
+        }
+    }
+
+    fun setSubtitle(english: String, persian: String) {
+        lastEnglish = english
+        lastPersian = persian
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setSubtitle(english, persian) }
+            return
+        }
+        tvPersian.text = persian.ifBlank { "…" }
+        if (english.isBlank()) {
+            tvEnglish.text = ""
+            tvEnglish.visibility = View.GONE
+        } else {
+            tvEnglish.text = english
+            tvEnglish.visibility = if (prefs.showEnglish) View.VISIBLE else View.GONE
+        }
+    }
+
+    /** Removes every overlay window but keeps the controller usable for a later show(). */
+    fun removeAll() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { removeAll() }
+            return
+        }
+        removeSubtitle()
+        removeBubble()
+        collapsed = false
+    }
+
+    fun destroy() {
+        destroyed = true
+        runCatching { prefs.unregisterListener(prefsListener) }
+        removeAll()
+    }
+
+    private fun canDraw(): Boolean = Settings.canDrawOverlays(context)
+
+    private fun attachSubtitle(): Boolean {
+        if (destroyed) return false
+        if (subtitleAttached) return true
+        if (!canDraw()) return false
+        removeBubble()
+
+        val screen = screenSize()
+        val width = dp(prefs.windowWidthDp).coerceIn(dp(MIN_WIDTH_DP), (screen.width - dp(8)).coerceAtLeast(dp(MIN_WIDTH_DP)))
+        val height = dp(prefs.windowHeightDp).coerceIn(dp(MIN_HEIGHT_DP), (screen.height - dp(48)).coerceAtLeast(dp(MIN_HEIGHT_DP)))
+        val params = baseParams(width, height)
+        val maxX = (screen.width - width).coerceAtLeast(0)
+        val maxY = (screen.height - height).coerceAtLeast(0)
+        val savedX = prefs.windowX
+        val savedY = prefs.windowY
+        params.x = if (savedX >= 0) savedX.coerceIn(0, maxX) else ((screen.width - width) / 2).coerceAtLeast(0)
+        params.y = if (savedY >= 0) savedY.coerceIn(0, maxY) else (screen.height / 3).coerceAtLeast(0)
+        subtitleParams = params
+
+        return try {
+            windowManager.addView(subtitleView, params)
+            subtitleAttached = true
+            applyAppearance()
+            setSubtitle(lastEnglish, lastPersian)
+            true
+        } catch (t: Throwable) {
+            subtitleParams = null
+            false
+        }
+    }
+
+    private fun attachBubble(): Boolean {
+        if (destroyed) return false
+        if (bubbleAttached) return true
+        if (!canDraw()) return false
+
+        val screen = screenSize()
+        val width = dp(88)
+        val height = dp(40)
+        val params = baseParams(width, height)
+        val savedX = prefs.windowX
+        val savedY = prefs.windowY
+        params.x = if (savedX >= 0) savedX.coerceIn(0, (screen.width - width).coerceAtLeast(0)) else dp(12)
+        params.y = if (savedY >= 0) savedY.coerceIn(0, (screen.height - height).coerceAtLeast(0)) else (screen.height / 3).coerceAtLeast(0)
+        bubbleParams = params
+
+        return try {
+            windowManager.addView(bubbleView, params)
+            bubbleAttached = true
+            true
+        } catch (t: Throwable) {
+            bubbleParams = null
+            false
+        }
+    }
+
+    private fun removeSubtitle() {
+        if (subtitleAttached) {
+            runCatching { windowManager.removeView(subtitleView) }
+            subtitleAttached = false
+        }
+        subtitleParams = null
+    }
+
+    private fun removeBubble() {
+        if (bubbleAttached) {
+            runCatching { windowManager.removeView(bubbleView) }
+            bubbleAttached = false
+        }
+        bubbleParams = null
+    }
+
+    private fun collapse() {
+        if (!subtitleAttached) return
+        removeSubtitle()
+        collapsed = true
+        if (!attachBubble()) {
+            collapsed = false
+            attachSubtitle()
+        }
+    }
+
+    private fun expand() {
+        removeBubble()
+        collapsed = false
+        if (!attachSubtitle()) {
+            collapsed = true
+            attachBubble()
+        }
+    }
+
+    private fun applyAppearance() {
+        if (destroyed) return
+        val textSize = prefs.textSizeSp.toFloat()
+        val textColor = prefs.textColor
+        val bgColor = prefs.bgColor
+        val alpha = prefs.bgAlpha.coerceIn(0, 100) * 255 / 100
+
+        val background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 14f * density
+            setColor(Color.argb(alpha, Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor)))
+            setStroke((1f * density).roundToInt().coerceAtLeast(1), Color.argb(70, 255, 255, 255))
+        }
+        subtitleView.background = background
+
+        tvPersian.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
+        tvPersian.setTextColor(textColor)
+
+        tvEnglish.setTextSize(TypedValue.COMPLEX_UNIT_SP, (textSize - 5f).coerceAtLeast(11f))
+        tvEnglish.setTextColor(Color.argb(205, Color.red(textColor), Color.green(textColor), Color.blue(textColor)))
+        tvEnglish.visibility = if (lastEnglish.isNotBlank() && prefs.showEnglish) View.VISIBLE else View.GONE
+
+        val buttonColor = Color.argb(225, Color.red(textColor), Color.green(textColor), Color.blue(textColor))
+        btnClose.setTextColor(buttonColor)
+        btnCollapse.setTextColor(buttonColor)
+        resizeHandle.setTextColor(buttonColor)
+        tvHandle.setTextColor(Color.argb(150, Color.red(textColor), Color.green(textColor), Color.blue(textColor)))
+        bubbleText.setTextColor(Color.WHITE)
+
+        if (subtitleAttached) {
+            val params = subtitleParams ?: return
+            val screen = screenSize()
+            val width = dp(prefs.windowWidthDp).coerceIn(dp(MIN_WIDTH_DP), (screen.width - dp(8)).coerceAtLeast(dp(MIN_WIDTH_DP)))
+            val height = dp(prefs.windowHeightDp).coerceIn(dp(MIN_HEIGHT_DP), (screen.height - dp(48)).coerceAtLeast(dp(MIN_HEIGHT_DP)))
+            if (params.width != width || params.height != height) {
+                params.width = width
+                params.height = height
+            }
+            params.x = params.x.coerceIn(0, (screen.width - params.width).coerceAtLeast(0))
+            params.y = params.y.coerceIn(0, (screen.height - params.height).coerceAtLeast(0))
+            runCatching { windowManager.updateViewLayout(subtitleView, params) }
+        }
+    }
+
+    private fun setupTouchHandlers() {
+        btnClose.setOnClickListener { onCloseClicked() }
+        btnCollapse.setOnClickListener { collapse() }
+
+        // Drag the subtitle window by its top handle.
+        var dragDownX = 0f
+        var dragDownY = 0f
+        var dragStartX = 0
+        var dragStartY = 0
+        var dragMoved = false
+        tvHandle.setOnTouchListener { _, event ->
+            val params = subtitleParams ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragDownX = event.rawX
+                    dragDownY = event.rawY
+                    dragStartX = params.x
+                    dragStartY = params.y
+                    dragMoved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - dragDownX).toInt()
+                    val dy = (event.rawY - dragDownY).toInt()
+                    if (abs(dx) > 3 || abs(dy) > 3) dragMoved = true
+                    val screen = screenSize()
+                    params.x = (dragStartX + dx).coerceIn(0, (screen.width - params.width).coerceAtLeast(0))
+                    params.y = (dragStartY + dy).coerceIn(0, (screen.height - params.height).coerceAtLeast(0))
+                    runCatching { windowManager.updateViewLayout(subtitleView, params) }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragMoved) {
+                        prefs.windowX = params.x
+                        prefs.windowY = params.y
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
+
+        // Resize from the bottom-left handle. Dragging left widens the window.
+        var resizeDownX = 0f
+        var resizeDownY = 0f
+        var resizeStartWidth = 0
+        var resizeStartHeight = 0
+        var resizeStartX = 0
+        resizeHandle.setOnTouchListener { _, event ->
+            val params = subtitleParams ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    resizeDownX = event.rawX
+                    resizeDownY = event.rawY
+                    resizeStartWidth = params.width
+                    resizeStartHeight = params.height
+                    resizeStartX = params.x
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - resizeDownX).toInt()
+                    val dy = (event.rawY - resizeDownY).toInt()
+                    val screen = screenSize()
+                    val newWidth = (resizeStartWidth - dx)
+                        .coerceIn(dp(MIN_WIDTH_DP), (screen.width - dp(4)).coerceAtLeast(dp(MIN_WIDTH_DP)))
+                    val newHeight = (resizeStartHeight + dy)
+                        .coerceIn(dp(MIN_HEIGHT_DP), (screen.height - dp(48)).coerceAtLeast(dp(MIN_HEIGHT_DP)))
+                    params.width = newWidth
+                    params.height = newHeight
+                    params.x = (resizeStartX + (resizeStartWidth - newWidth))
+                        .coerceIn(0, (screen.width - newWidth).coerceAtLeast(0))
+                    params.y = params.y.coerceIn(0, (screen.height - newHeight).coerceAtLeast(0))
+                    runCatching { windowManager.updateViewLayout(subtitleView, params) }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    prefs.windowWidthDp = (params.width / density).roundToInt()
+                    prefs.windowHeightDp = (params.height / density).roundToInt()
+                    prefs.windowX = params.x
+                    prefs.windowY = params.y
+                    true
+                }
+                else -> true
+            }
+        }
+
+        // Bubble: tap to expand, drag to move.
+        var bubbleDownX = 0f
+        var bubbleDownY = 0f
+        var bubbleStartX = 0
+        var bubbleStartY = 0
+        var bubbleMoved = false
+        bubbleView.setOnTouchListener { _, event ->
+            val params = bubbleParams ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    bubbleDownX = event.rawX
+                    bubbleDownY = event.rawY
+                    bubbleStartX = params.x
+                    bubbleStartY = params.y
+                    bubbleMoved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - bubbleDownX).toInt()
+                    val dy = (event.rawY - bubbleDownY).toInt()
+                    if (abs(dx) > 6 || abs(dy) > 6) bubbleMoved = true
+                    val screen = screenSize()
+                    params.x = (bubbleStartX + dx).coerceIn(0, (screen.width - params.width).coerceAtLeast(0))
+                    params.y = (bubbleStartY + dy).coerceIn(0, (screen.height - params.height).coerceAtLeast(0))
+                    runCatching { windowManager.updateViewLayout(bubbleView, params) }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!bubbleMoved) expand()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
+                else -> true
+            }
+        }
+    }
+
+    private fun baseParams(width: Int, height: Int): WindowManager.LayoutParams {
+        val params = WindowManager.LayoutParams(
+            width,
+            height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        )
+        // Use absolute LEFT (not START) so x/y are always measured from the physical left/top.
+        params.gravity = Gravity.TOP or Gravity.LEFT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            params.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        return params
+    }
+
+    private fun dp(value: Int): Int = (value * density).roundToInt()
+
+    @Suppress("DEPRECATION")
+    private fun screenSize(): ScreenSize {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            ScreenSize(bounds.width(), bounds.height())
+        } else {
+            val metrics = DisplayMetrics()
+            windowManager.defaultDisplay.getRealMetrics(metrics)
+            ScreenSize(metrics.widthPixels, metrics.heightPixels)
+        }
+    }
+
+    private data class ScreenSize(val width: Int, val height: Int)
+
+    companion object {
+        private const val MIN_WIDTH_DP = 180
+        private const val MIN_HEIGHT_DP = 84
+    }
+}
