@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:layoutDirection="rtl">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="راهنما و وضعیت"
+            android:textColor="@color/textPrimary"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            app:cardBackgroundColor="@color/surface"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="مجوزها و دسترسی‌ها"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvGuideOverlayStatus"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="نمایش روی برنامه‌های دیگر: بررسی…"
+                        android:textColor="@color/textPrimary"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGuideOverlay"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:text="تنظیم"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvGuideMicStatus"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="میکروفون: بررسی…"
+                        android:textColor="@color/textPrimary"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGuideMic"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:text="اعطا"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvGuideNotifStatus"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="اعلان‌ها: بررسی…"
+                        android:textColor="@color/textPrimary"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGuideNotif"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:text="اعطا"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAppSettings"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="باز کردن تنظیمات برنامه در اندروید"
+                    app:cornerRadius="12dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/surface"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="روش استفاده"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="۱. در صفحهٔ «خانه» مجوز «نمایش روی برنامه‌های دیگر» را فعال کنید.\n۲. برای حالت زنده، دکمهٔ «شروع حالت زنده» را بزنید و در پنجرهٔ سیستم اجازهٔ ضبط صفحه/صدا را بدهید؛ سپس YouTube یا هر پخش‌کننده‌ای را باز کنید و پخش را شروع کنید.\n۳. اگر برنامه‌ای صدای داخلی را نداد یا اندروید شما نسخهٔ ۸ یا ۹ است، از «شروع حالت مستقل» استفاده کنید و صدا را با میکروفون بگیرید.\n۴. پنجرهٔ شناور را با «≡ بکشید» جابه‌جا کنید، با ◢ اندازه‌اش را عوض کنید، با «−» به دکمهٔ کوچک «زیرنویس» جمع کنید و با «×» ببندید.\n۵. برای ترجمهٔ آفلاین، در بخش «مدل‌ها» مدل ترجمه را یک‌بار دانلود کنید. برای ترجمهٔ آنلاین، در بخش «موتور» گزینهٔ آنلاین را انتخاب کنید."
+                    android:textColor="@color/textSecondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/warningBg"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="محدودیت‌های واقعی اندروید"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="• دریافت صدای داخلی فقط در اندروید ۱۰ و بالاتر و با تأیید پنجرهٔ MediaProjection ممکن است.\n• برنامه‌های مبدأ می‌توانند اجازهٔ ضبط صدای داخلی را غیرفعال کنند؛ محتوای محافظت‌شده با DRM (بسیاری از فیلم‌ها و سریال‌های استریمی) معمولاً قابل دریافت نیست.\n• برخی گوشی‌ها در نرخ نمونهٔ ۱۶ کیلوهرتز صدای خالی می‌دهند؛ برنامه نرخ‌های ۴۸ و ۴۴٫۱ کیلوهرتز را هم امتحان می‌کند.\n• حالت زنده به مجوز «نمایش روی برنامه‌های دیگر» و در اندروید ۱۴ به سرویس پیش‌زمینهٔ MediaProjection نیاز دارد.\n• ترجمهٔ آفلاین ML Kit به سرویس‌های Google Play نیاز دارد. اگر روی گوشی موجود نباشد، حالت آنلاین جایگزین است.\n• حالت آنلاین به اینترنت نیاز دارد و متن تشخیص‌داده‌شده به سرور فرستاده می‌شود.\n• دقت تشخیص گفتار به مدل کوچک انگلیسی Vosk، نویز و لهجه بستگی دارد. برای صرفه‌جویی در باتری، پس از استفاده سرویس را متوقف کنید."
+                    android:textColor="@color/textPrimary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/surface"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="رفع خطا"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="• «خطای مجوز»: مجوز نمایش روی برنامه‌های دیگر را از همین صفحه فعال کنید و دوباره شروع کنید.\n• «خطای مدل ترجمه»: اینترنت را بررسی کنید و در بخش «مدل‌ها» مدل ترجمه را دانلود کنید، یا در بخش «موتور» حالت آنلاین را انتخاب کنید.\n• «خطای اینترنت»: اتصال را بررسی کنید یا حالت آفلاین را انتخاب کنید.\n• صدایی دریافت نمی‌شود: پخش را شروع کنید؛ اگر باز هم صدایی نیامد، آن برنامه اجازهٔ ضبط صدای داخلی نمی‌دهد. حالت مستقل را امتحان کنید.\n• اگر پنجره پس از قفل شدن صفحه برنگشت، صفحه را باز کنید و در صفحهٔ «خانه» دکمهٔ «نمایش پنجره» را بزنید یا سرویس را دوباره شروع کنید.\n• اگر سرویس در پس‌زمینه متوقف می‌شود، در تنظیمات اندروید بهینه‌سازی باتری این برنامه را محدود نکنید."
+                    android:textColor="@color/textSecondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/surface"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="نیازمندی‌ها"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="• اندروید ۸ (API 26) یا بالاتر؛ حالت زنده فقط اندروید ۱۰ (API 29) یا بالاتر.\n• پردازندهٔ arm64-v8a، armeabi-v7a یا x86_64.\n• حدود ۴۰ مگابایت مدل صوتی داخل APK + حدود ۴۰ تا ۶۰ مگابایت فضای باز شدن مدل در حافظهٔ برنامه.\n• حدود ۳۰ مگابایت فضای اضافه برای مدل ترجمهٔ آفلاین (دانلود یک‌باره).\n• حداقل ۲ گیگابایت رم پیشنهاد می‌شود؛ روی دستگاه‌های ضعیف‌تر حالت زنده ممکن است کندتر باشد.\n• برای حالت آفلاین: سرویس‌های Google Play؛ برای حالت آنلاین: اینترنت.\n\nFarsiSub نسخهٔ ۱٫۰٫۰ — ساخته‌شده با Kotlin، Vosk، ML Kit و Android SDK."
+                    android:textColor="@color/textSecondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+</ScrollView>
