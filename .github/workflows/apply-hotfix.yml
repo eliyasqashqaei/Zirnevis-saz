@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download hotfix
         run: |
-          curl -fL -o /tmp/hotfix.tar.gz "https://tmpfiles.org/dl/1797461035.0f35b5f3691e5a8b/wPAD2gmfgdLb/hotfix.tar.gz"
+          curl -fL -o /tmp/hotfix.tar.gz "https://tmpfiles.org/dl/1797461155.a30b51ecd7704991/wIA328mrZfZf/hotfix.tar.gz"
           tar -xzf /tmp/hotfix.tar.gz
       - name: Commit and push
         run: |
