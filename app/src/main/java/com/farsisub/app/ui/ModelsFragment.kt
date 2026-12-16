@@ -311,7 +311,8 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
                                 row.tvProgress.visibility = View.VISIBLE
                             }
                         }
-                    }.map { Unit }
+                    }
+                    Result.success(Unit)
                 }
             } catch (t: Throwable) {
                 Result.failure(t)

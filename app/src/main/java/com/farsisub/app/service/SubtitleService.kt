@@ -570,7 +570,7 @@ class SubtitleService : Service() {
             delay(PARTIAL_TRANSLATE_DELAY_MS)
             if (!sessionActive || myPartial != partialSeq || myFinal != finalSeq) return@launch
             if (pendingTranslations > 0 || translationBusy) return@launch
-            val result = translationManager.translate(clean, TranslationMode.OFFLINE, sourceLang)
+            val result = translationManager.translate(clean, TranslationMode.OFFLINE, sourceLang, prefs.onlineProvider)
             if (!sessionActive || myPartial != partialSeq || myFinal != finalSeq) return@launch
             if (pendingTranslations > 0) return@launch
             result.onSuccess { translated ->
