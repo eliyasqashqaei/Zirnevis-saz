@@ -29,7 +29,7 @@ data class SpeechModel(
 
     /** Direct download address shown to the user and opened by ADM or a browser. */
     val downloadUrl: String?
-        get() = url ?: if (assetName != null) VOSK_BASE_URL + "vosk-model-small-en-us-0.15.zip" else null
+        get() = url ?: if (assetName != null) "https://alphacephei.com/vosk/models/" + "vosk-model-small-en-us-0.15.zip" else null
 
     /** File name expected in the shared import folder. */
     val archiveFileName: String

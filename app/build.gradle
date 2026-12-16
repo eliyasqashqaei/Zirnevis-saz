@@ -37,6 +37,9 @@ android {
 
     kotlinOptions {
         jvmTarget = '17'
+        // Foxlet's SDK is published with newer Kotlin metadata; its public API is stable
+        // Kotlin/JVM bytecode, so allow the compiler to read it.
+        freeCompilerArgs += ['-Xskip-metadata-version-check']
     }
 
     buildFeatures {
