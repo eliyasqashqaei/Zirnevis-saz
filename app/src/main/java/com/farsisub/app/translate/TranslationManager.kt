@@ -92,11 +92,6 @@ class TranslationManager(context: Context) {
             if (output.isNotBlank()) {
                 synchronized(cacheLock) {
                     cache[cacheKey] = output
-                    // Also cache under the other provider choices so switching provider or
-                    // receiving a repeated sentence does not send it to the server again.
-                    for (p in OnlineProvider.values()) {
-                        cache[cacheKey(clean, mode, sourceLang, p)] = output
-                    }
                 }
             }
         }
@@ -353,9 +348,9 @@ class TranslationManager(context: Context) {
         )).distinct()
 
         val sourceName = SpeechModels.englishName(sourceLang)
-        val prompt = "You are a translation engine. Translate the text below from $sourceName to Persian (Farsi). " +
-            "Return only the Persian translation. Do not add explanations, notes, transliteration, or quotation marks.\n\n" +
-            text
+        val prompt = "You are a professional translator. Translate the text below from $sourceName to natural Persian (Farsi). " +
+            "Keep the meaning, tone and brevity. Return only the Persian translation, no explanations, notes, " +
+            "transliteration or quotation marks.\n\n" + text
         val payload = JSONObject().apply {
             put(
                 "contents",

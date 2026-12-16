@@ -75,6 +75,8 @@ class SubtitleService : Service() {
 
     @Volatile
     private var sessionActive: Boolean = false
+    @Volatile
+    private var paused: Boolean = false
     private var stopping: Boolean = false
     private var currentMode: RunMode = RunMode.NONE
 
@@ -120,7 +122,8 @@ class SubtitleService : Service() {
         overlay = OverlayController(
             context = this,
             prefs = prefs,
-            onCloseClicked = { handleOverlayClose() }
+            onCloseClicked = { handleOverlayClose() },
+            onPauseToggle = { togglePause() }
         )
         createNotificationChannel()
         val filter = IntentFilter().apply {
@@ -302,6 +305,7 @@ class SubtitleService : Service() {
     private fun beginSession(mode: RunMode, source: PcmAudioSource) {
         currentMode = mode
         sessionActive = true
+        paused = false
         stopping = false
         audioSource = source
 
@@ -398,6 +402,10 @@ class SubtitleService : Service() {
         var hintedSilence = false
         try {
             while (sessionActive && !Thread.currentThread().isInterrupted) {
+                if (paused) {
+                    Thread.sleep(200)
+                    continue
+                }
                 val chunk = source.read()
                 if (chunk.isEmpty()) {
                     if (!sessionActive) break
@@ -543,15 +551,15 @@ class SubtitleService : Service() {
         val myPartial = partialSeq
         val myFinal = finalSeq
 
-        // Always show the current English text immediately so the overlay never stays empty
-        // on a "waiting for translation" message.
-        overlay.setSubtitle(clean, "…")
+        // Show the new English text immediately, but keep the previous Persian translation
+        // visible until the new one is ready so the user has time to read it.
+        overlay.setSubtitle(clean, if (lastPersianLine.isNotBlank()) lastPersianLine else "…")
         ServiceState.update {
             it.copy(
                 status = SubtitleStatus.RECOGNIZING,
                 detail = "در حال تشخیص گفتار…",
                 english = clean,
-                persian = "…"
+                persian = if (lastPersianLine.isNotBlank()) lastPersianLine else "…"
             )
         }
 
@@ -617,14 +625,15 @@ class SubtitleService : Service() {
         latestFinalId = myFinal
         pendingTranslations++
 
-        // Show the English sentence at once; the Persian text replaces "…" when ready.
-        overlay.setSubtitle(clean, "…")
+        // Show the English sentence at once; keep the previous Persian translation visible
+        // until the new one is ready, then replace it.
+        overlay.setSubtitle(clean, if (lastPersianLine.isNotBlank()) lastPersianLine else "…")
         ServiceState.update {
             it.copy(
                 status = SubtitleStatus.TRANSLATING,
                 detail = queueDetail(),
                 english = clean,
-                persian = "…"
+                persian = if (lastPersianLine.isNotBlank()) lastPersianLine else "…"
             )
         }
         updateNotification("FarsiSub • در حال ترجمه")
@@ -674,6 +683,16 @@ class SubtitleService : Service() {
             .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
+
+    private fun togglePause() {
+        paused = !paused
+        overlay.setPaused(paused)
+        if (paused) {
+            ServiceState.update { it.copy(detail = "متوقف شد؛ برای ادامه دکمهٔ ▶ را بزنید.") }
+        } else {
+            ServiceState.update { it.copy(detail = "در حال دریافت صدا…") }
+        }
+    }
 
     private fun handleOverlayClose() {
         if (prefs.closeBehavior == Prefs.CLOSE_WINDOW) {
@@ -752,6 +771,7 @@ class SubtitleService : Service() {
         }
 
         overlay.removeAll()
+        paused = false
 
         lastPartialEnglish = ""
         lastPersianLine = ""

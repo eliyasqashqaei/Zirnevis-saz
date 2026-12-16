@@ -19,6 +19,9 @@ import android.view.WindowManager
 import android.widget.TextView
 import com.farsisub.app.Prefs
 import com.farsisub.app.R
+import com.farsisub.app.speech.SpeechModels
+import com.farsisub.app.translate.OnlineProvider
+import com.farsisub.app.translate.TranslationMode
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -29,7 +32,8 @@ import kotlin.math.roundToInt
 class OverlayController(
     private val context: Context,
     private val prefs: Prefs,
-    private val onCloseClicked: () -> Unit
+    private val onCloseClicked: () -> Unit,
+    private val onPauseToggle: () -> Unit = {}
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -41,8 +45,16 @@ class OverlayController(
     private val tvPersian: TextView = subtitleView.findViewById(R.id.tvPersian)
     private val tvEnglish: TextView = subtitleView.findViewById(R.id.tvEnglish)
     private val tvHandle: TextView = subtitleView.findViewById(R.id.tvHandle)
+    private val btnSettings: TextView = subtitleView.findViewById(R.id.btnSettings)
+    private val btnPause: TextView = subtitleView.findViewById(R.id.btnPause)
     private val btnCollapse: TextView = subtitleView.findViewById(R.id.btnCollapse)
     private val btnClose: TextView = subtitleView.findViewById(R.id.btnClose)
+    private val settingsPanel: View = subtitleView.findViewById(R.id.settingsPanel)
+    private val tvConnected: TextView = subtitleView.findViewById(R.id.tvConnected)
+    private val btnToggleMode: TextView = subtitleView.findViewById(R.id.btnToggleMode)
+    private val btnCycleProvider: TextView = subtitleView.findViewById(R.id.btnCycleProvider)
+    private val btnCycleSpeech: TextView = subtitleView.findViewById(R.id.btnCycleSpeech)
+    private val btnOpenAppSettings: TextView = subtitleView.findViewById(R.id.btnOpenAppSettings)
     private val resizeHandle: TextView = subtitleView.findViewById(R.id.resizeHandle)
     private val bubbleText: TextView = bubbleView.findViewById(R.id.bubbleText)
 
@@ -52,6 +64,7 @@ class OverlayController(
     private var bubbleAttached: Boolean = false
     private var collapsed: Boolean = false
     private var destroyed: Boolean = false
+    private var paused: Boolean = false
 
     private var lastEnglish: String = ""
     private var lastPersian: String = "…"
@@ -208,6 +221,57 @@ class OverlayController(
         }
     }
 
+    fun setPaused(value: Boolean) {
+        paused = value
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setPaused(value) }
+            return
+        }
+        btnPause.text = if (value) "▶" else "⏸"
+        refreshConnectedInfo()
+    }
+
+    private fun toggleSettingsPanel() {
+        settingsPanel.visibility = if (settingsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        if (settingsPanel.visibility == View.VISIBLE) refreshConnectedInfo()
+    }
+
+    private fun refreshConnectedInfo() {
+        val mode = prefs.translationMode
+        val modeText = if (mode == TranslationMode.OFFLINE) "آفلاین (ML Kit)" else "آنلاین (${prefs.onlineProvider.title})"
+        val speech = SpeechModels.byId(prefs.speechModelId)
+        tvConnected.text = "حالت: $modeText\nتشخیص صدا: ${speech.title} (${SpeechModels.persianName(speech.languageCode)})\nترجمه: ${if (paused) "متوقف" else "فعال"}"
+        btnToggleMode.text = "حالت: ${if (mode == TranslationMode.OFFLINE) "آفلاین" else "آنلاین"}"
+        btnCycleProvider.text = "سرویس: ${prefs.onlineProvider.title}"
+        btnCycleSpeech.text = "مدل صدا: ${speech.title}"
+    }
+
+    private fun toggleTranslationMode() {
+        prefs.translationMode = if (prefs.translationMode == TranslationMode.OFFLINE) TranslationMode.ONLINE else TranslationMode.OFFLINE
+        refreshConnectedInfo()
+    }
+
+    private fun cycleOnlineProvider() {
+        val values = OnlineProvider.values()
+        val idx = values.indexOf(prefs.onlineProvider)
+        prefs.onlineProvider = values[(idx + 1) % values.size]
+        refreshConnectedInfo()
+    }
+
+    private fun cycleSpeechModel() {
+        val all = SpeechModels.all
+        val idx = all.indexOfFirst { it.id == prefs.speechModelId }
+        prefs.speechModelId = all[(idx + 1).coerceAtLeast(0) % all.size].id
+        refreshConnectedInfo()
+    }
+
+    private fun openAppSettings() {
+        val intent = android.content.Intent(context, com.farsisub.app.MainActivity::class.java).apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
     private fun applyAppearance() {
         if (destroyed) return
         val textSize = prefs.textSizeSp.toFloat()
@@ -250,11 +314,18 @@ class OverlayController(
             params.y = params.y.coerceIn(0, (screen.height - params.height).coerceAtLeast(0))
             runCatching { windowManager.updateViewLayout(subtitleView, params) }
         }
+        refreshConnectedInfo()
     }
 
     private fun setupTouchHandlers() {
-        btnClose.setOnClickListener { onCloseClicked() }
+        btnClose.setOnClickListener { collapse() }
         btnCollapse.setOnClickListener { collapse() }
+        btnSettings.setOnClickListener { toggleSettingsPanel() }
+        btnPause.setOnClickListener { onPauseToggle() }
+        btnToggleMode.setOnClickListener { toggleTranslationMode() }
+        btnCycleProvider.setOnClickListener { cycleOnlineProvider() }
+        btnCycleSpeech.setOnClickListener { cycleSpeechModel() }
+        btnOpenAppSettings.setOnClickListener { openAppSettings() }
 
         // Drag the subtitle window by its top handle.
         var dragDownX = 0f
@@ -366,7 +437,17 @@ class OverlayController(
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!bubbleMoved) expand()
+                    val screen = screenSize()
+                    val trashZone = params.y > screen.height - dp(100) &&
+                        kotlin.math.abs(params.x - (screen.width / 2)) < dp(70)
+                    if (trashZone) {
+                        onCloseClicked()
+                    } else if (!bubbleMoved) {
+                        expand()
+                    } else {
+                        prefs.windowX = params.x
+                        prefs.windowY = params.y
+                    }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> true
