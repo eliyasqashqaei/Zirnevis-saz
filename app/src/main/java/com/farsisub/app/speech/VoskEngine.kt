@@ -22,7 +22,7 @@ class VoskEngine(
     private val modelDir: File,
     private val onPartial: (String) -> Unit,
     private val onFinal: (SpeechSegment) -> Unit
-) {
+) : SpeechEngine {
     private var model: Model? = null
     private var recognizer: Recognizer? = null
     private var lastPartial: String = ""
@@ -33,7 +33,7 @@ class VoskEngine(
     private var lastEmittedAt: Long = 0L
 
     @Throws(Exception::class)
-    fun load() {
+    override fun load() {
         val loadedModel = Model(modelDir.absolutePath)
         try {
             val loadedRecognizer = Recognizer(loadedModel, SAMPLE_RATE)
@@ -49,7 +49,7 @@ class VoskEngine(
     }
 
     @Synchronized
-    fun accept(samples: ShortArray, count: Int) {
+    override fun accept(samples: ShortArray, count: Int) {
         val rec = recognizer ?: return
         if (count <= 0) return
         val now = System.currentTimeMillis()
@@ -78,13 +78,13 @@ class VoskEngine(
     }
 
     @Synchronized
-    fun flush() {
+    override fun flush() {
         val rec = recognizer ?: return
         emitJson(rec.finalResult, System.currentTimeMillis())
     }
 
     @Synchronized
-    fun close() {
+    override fun close() {
         runCatching { recognizer?.close() }
         recognizer = null
         runCatching { model?.close() }

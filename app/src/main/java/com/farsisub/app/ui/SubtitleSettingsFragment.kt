@@ -7,7 +7,9 @@ import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.fragment.app.Fragment
+import com.farsisub.app.FarsiSubApp
 import com.farsisub.app.Prefs
 import com.farsisub.app.R
 import com.google.android.material.button.MaterialButton
@@ -31,6 +33,7 @@ class SubtitleSettingsFragment : Fragment(R.layout.fragment_subtitle_settings) {
     private lateinit var rgCloseBehavior: RadioGroup
     private lateinit var switchShowEnglish: SwitchMaterial
     private lateinit var switchPartialTranslation: SwitchMaterial
+    private lateinit var switchDarkTheme: SwitchMaterial
     private lateinit var btnReset: MaterialButton
 
     private data class ColorOption(val id: Int, val color: Int)
@@ -67,6 +70,7 @@ class SubtitleSettingsFragment : Fragment(R.layout.fragment_subtitle_settings) {
         rgCloseBehavior = view.findViewById(R.id.rgCloseBehavior)
         switchShowEnglish = view.findViewById(R.id.switchShowEnglish)
         switchPartialTranslation = view.findViewById(R.id.switchPartialTranslation)
+        switchDarkTheme = view.findViewById(R.id.switchDarkTheme)
         btnReset = view.findViewById(R.id.btnReset)
 
         sbTextSize.setOnSeekBarChangeListener(simpleListener { progress ->
@@ -107,6 +111,13 @@ class SubtitleSettingsFragment : Fragment(R.layout.fragment_subtitle_settings) {
         }
         switchPartialTranslation.setOnCheckedChangeListener { _, checked ->
             if (!binding) prefs.livePartialTranslation = checked
+        }
+        switchDarkTheme.setOnCheckedChangeListener { _, checked ->
+            if (!binding && prefs.darkTheme != checked) {
+                prefs.darkTheme = checked
+                FarsiSubApp.applyTheme(requireContext())
+                requireActivity().recreate()
+            }
         }
         btnReset.setOnClickListener {
             prefs.resetSubtitleSettings()
@@ -155,6 +166,7 @@ class SubtitleSettingsFragment : Fragment(R.layout.fragment_subtitle_settings) {
         )
         switchShowEnglish.isChecked = prefs.showEnglish
         switchPartialTranslation.isChecked = prefs.livePartialTranslation
+        switchDarkTheme.isChecked = prefs.darkTheme
         updateLabels()
         binding = false
     }

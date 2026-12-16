@@ -168,9 +168,9 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
         val ready = SpeechModelManager.isInstalled(appContext, model)
         val language = SpeechModels.persianName(model.languageCode)
         tvSttStatus.text = if (ready) {
-            "مدل انتخاب‌شده: ${model.title}\nزبان: $language — وضعیت: آماده (در حالت زنده و مستقل استفاده می‌شود)."
+            "مدل انتخاب‌شده: ${model.title}\nزبان: $language — موتور: ${model.engine.title} — وضعیت: آماده (در حالت زنده و مستقل استفاده می‌شود)."
         } else {
-            "مدل انتخاب‌شده: ${model.title}\nزبان: $language — وضعیت: آماده نیست؛ از بخش «مدل‌ها» دانلود یا انتخاب کنید."
+            "مدل انتخاب‌شده: ${model.title}\nزبان: $language — موتور: ${model.engine.title} — وضعیت: آماده نیست؛ از بخش «مدل‌ها» دانلود یا انتخاب کنید."
         }
         tvSttStatus.setTextColor(
             ContextCompat.getColor(context, if (ready) R.color.success else R.color.error)
@@ -181,7 +181,7 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
         val online = prefs.translationMode == TranslationMode.ONLINE
         layoutOnlineProviders.visibility = if (online) View.VISIBLE else View.GONE
         tvModeNote.text = if (!online) {
-            "ترجمه کاملاً روی گوشی انجام می‌شود. مدل ترجمهٔ زبان مبدأ در اولین استفاده یا از بخش «مدل‌ها» دانلود می‌شود و بعد از آن به اینترنت نیاز ندارد. ترجمهٔ آفلاین به سرویس‌های Google Play روی گوشی نیاز دارد."
+            "ترجمه کاملاً روی گوشی انجام می‌شود. موتور آفلاین (ML Kit یا Mozilla Foxlet) را از بخش «مدل‌ها» انتخاب و مدل زبان مبدأ را دانلود کنید. پس از دانلود به اینترنت نیاز ندارد. مدل‌های ML Kit به سرویس‌های Google Play نیاز دارند؛ Foxlet روی گوشی‌های arm64 اندروید ۹+ کار می‌کند."
         } else {
             "متن تشخیص‌داده‌شده برای ترجمه به سرویس آنلاین انتخابی فرستاده می‌شود. در صورت خطا یا پایان زمان، سرویس‌های جایگزین سریع امتحان می‌شوند و اگر هیچ‌کدام پاسخ ندهند، خطای واضح فارسی نمایش داده می‌شود."
         }

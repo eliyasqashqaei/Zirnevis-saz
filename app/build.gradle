@@ -9,10 +9,10 @@ android {
 
     defaultConfig {
         applicationId 'com.farsisub.app'
-        minSdk 26
+        minSdk 28
         targetSdk 34
-        versionCode 2
-        versionName '1.1.0'
+        versionCode 3
+        versionName '1.2.0'
 
         // Vosk ships native libraries for ARM and x86_64.
         ndk {
@@ -51,6 +51,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            pickFirsts += ['**/libc++_shared.so']
         }
         resources {
             excludes += [
@@ -85,10 +86,23 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.8.5'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
 
-    // Real, streaming, offline English speech recognition engine + JNA runtime.
+    // Real, streaming, offline speech recognition. Vosk is bundled in the APK.
     implementation 'com.alphacephei:vosk-android:0.3.47@aar'
     implementation 'net.java.dev.jna:jna:5.15.0@aar'
 
+    // Second, stronger offline speech engine (Zipformer via sherpa-onnx, from JitPack).
+    implementation 'com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.5'
+
     // Real, on-device English -> Persian translation (model is downloaded once).
     implementation 'com.google.mlkit:translate:17.0.3'
+
+    // Second offline translation engine: Mozilla Bergamot models via Foxlet (arm64).
+    implementation files('libs/foxlet-v0.5.0.aar')
+
+    // Needed to extract Sherpa tar.bz2 model archives on the phone.
+    implementation 'org.apache.commons:commons-compress:1.26.2'
+    implementation 'commons-io:commons-io:2.16.1'
+
+    // Used to scan a folder chosen by the user for manually downloaded models.
+    implementation 'androidx.documentfile:documentfile:1.0.1'
 }

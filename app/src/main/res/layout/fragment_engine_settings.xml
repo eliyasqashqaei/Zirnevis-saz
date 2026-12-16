@@ -52,7 +52,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="موتور Vosk به‌صورت آفلاین و جریانی روی گوشی اجرا می‌شود. مدل کوچک انگلیسی داخل APK است و مدل‌های بیشتر (انگلیسی بزرگ، آلمانی، اسپانیایی، ترکی، ژاپنی، کره‌ای) را می‌توانید از بخش «مدل‌ها» دانلود و انتخاب کنید."
+                    android:text="دو موتور آفلاین دارید: Vosk و Sherpa-ONNX (Zipformer). مدل کوچک انگلیسی Vosk داخل APK است و مدل‌های بیشتر (Vosk برای زبان‌های مختلف و Sherpa-ONNX قوی‌تر برای انگلیسی، آلمانی و اسپانیایی) را از بخش «مدل‌ها» دانلود و انتخاب کنید."
                     android:textColor="@color/textSecondary"
                     android:textSize="14sp" />
 
@@ -103,7 +103,7 @@
                         android:id="@+id/rbOffline"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="آفلاین — ML Kit روی گوشی (نیاز به دانلود یک‌بارهٔ مدل زبان)" />
+                        android:text="آفلاین — ML Kit یا Mozilla Foxlet روی گوشی (انتخاب موتور و دانلود مدل در بخش «مدل‌ها»)" />
 
                     <RadioButton
                         android:id="@+id/rbOnline"

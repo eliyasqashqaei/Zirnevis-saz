@@ -30,6 +30,16 @@ import kotlin.coroutines.resumeWithException
 
 enum class TranslationMode { OFFLINE, ONLINE }
 
+enum class OfflineTranslationEngine(val title: String) {
+    MLKIT("ML Kit"),
+    FOXLET("Mozilla Foxlet (Bergamot)");
+
+    companion object {
+        fun fromName(name: String?): OfflineTranslationEngine =
+            values().firstOrNull { it.name == name } ?: MLKIT
+    }
+}
+
 enum class OnlineProvider(val title: String) {
     MYMEMORY("MyMemory (بدون کلید)"),
     GOOGLE("Google (بدون کلید)"),
@@ -104,12 +114,21 @@ class TranslationManager(context: Context) {
         sourceLang: String,
         provider: OnlineProvider
     ): String {
-        val providerPart = if (mode == TranslationMode.ONLINE) provider.name else "offline"
+        val providerPart = if (mode == TranslationMode.ONLINE) {
+            provider.name
+        } else {
+            prefs.offlineTranslationEngine.name
+        }
         val normalized = text.lowercase().replace(Regex("\\s+"), " ").trim()
         return "${mode.name}|$providerPart|$sourceLang|$normalized"
     }
 
     suspend fun downloadOfflineModel(sourceLang: String = "en"): Result<Unit> {
+        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.FOXLET) {
+            val result = FoxletManager.prepare(appContext, sourceLang) { _, _, _ -> }
+            if (result.isSuccess) prefs.markTranslationModelDownloaded(sourceLang)
+            return result
+        }
         return try {
             offlineMutex.withLock {
                 translator(sourceLang).downloadModelIfNeeded(DownloadConditions.Builder().build()).awaitTask()
@@ -151,6 +170,9 @@ class TranslationManager(context: Context) {
     }
 
     private suspend fun translateOffline(text: String, sourceLang: String): Result<String> {
+        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.FOXLET) {
+            return FoxletManager.translate(appContext, text, sourceLang)
+        }
         return try {
             val output = offlineMutex.withLock {
                 val translator = translator(sourceLang)

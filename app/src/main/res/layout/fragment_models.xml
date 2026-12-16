@@ -51,11 +51,86 @@
                 android:textSize="14sp" />
         </com.google.android.material.card.MaterialCardView>
 
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/surface"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="دانلود دستی یا با ADM (برای مدل‌های حجیم)"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingExtra="3dp"
+                    android:text="اگر دانلود داخل برنامه قطع شد، لینک مستقیم هر مدل را از کارت همان مدل کپی کنید و با ADM یا مرورگر دانلود کنید. فایل ZIP یا TAR.BZ2 را در پوشهٔ زیر بگذارید یا با دکمهٔ انتخاب فایل به همان مدل بدهید. نام فایل را تغییر ندهید."
+                    android:textColor="@color/textSecondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvDownloadFolder"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_input"
+                    android:lineSpacingExtra="2dp"
+                    android:padding="10dp"
+                    android:text="پوشهٔ مدل‌ها"
+                    android:textColor="@color/textPrimary"
+                    android:textDirection="ltr"
+                    android:textIsSelectable="true"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCopyFolderPath"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="کپی مسیر پوشه"
+                    app:cornerRadius="10dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnScanFolder"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="خواندن فایل‌ها از این پوشه"
+                    app:cornerRadius="10dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickFolder"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="انتخاب پوشه از حافظه (مثلاً Downloads)"
+                    app:cornerRadius="10dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="مدل‌های تشخیص گفتار (Vosk)"
+            android:text="مدل‌های تشخیص گفتار (Vosk و Sherpa-ONNX)"
             android:textColor="@color/textPrimary"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -65,7 +140,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:lineSpacingExtra="3dp"
-            android:text="مدل کوچک انگلیسی داخل APK است و بلافاصله در دسترس است. مدل‌های دیگر با اینترنت از سرور رسمی Vosk دانلود می‌شوند. مدل‌های بزرگ‌تر دقت بیشتری دارند اما به رم و فضای بیشتری نیاز دارند (به‌خصوص مدل‌های ۱ تا ۲ گیگابایتی). بعد از دانلود، مدل‌ها کاملاً آفلاین کار می‌کنند. مدل انتخاب‌شده در حالت زنده و مستقل استفاده می‌شود؛ برای ویدیو، مدل زبان انتخاب‌شده در صفحهٔ ویدیو لازم است."
+            android:text="مدل کوچک انگلیسی Vosk داخل APK است. مدل‌های Sherpa-ONNX (Zipformer Kroko) موتور جدیدتر و قوی‌تری هستند و روی گوشی‌های ۶۴ بیتی arm64 کار می‌کنند. هر کدام را جداگانه دانلود و انتخاب کنید؛ بعد از دانلود کاملاً آفلاین کار می‌کنند. دانلود بزرگ با DownloadManager اندروید انجام می‌شود و با رفتن به پس‌زمینه یا قفل شدن صفحه ادامه پیدا می‌کند."
             android:textColor="@color/textSecondary"
             android:textSize="13sp" />
 
@@ -75,11 +150,66 @@
             android:layout_height="wrap_content"
             android:orientation="vertical" />
 
-        <TextView
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="مدل‌های ترجمهٔ آفلاین (ML Kit)"
+            app:cardBackgroundColor="@color/surface"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="موتور ترجمهٔ آفلاین"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <RadioGroup
+                    android:id="@+id/rgOfflineEngine"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical">
+
+                    <RadioButton
+                        android:id="@+id/rbEngineMlkit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="ML Kit (سبک، همهٔ گوشی‌ها، حدود ۳۰ مگابایت برای هر زبان)" />
+
+                    <RadioButton
+                        android:id="@+id/rbEngineFoxlet"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Mozilla Foxlet / Bergamot (کیفیت بالاتر، arm64، اندروید ۹+)" />
+                </RadioGroup>
+
+                <TextView
+                    android:id="@+id/tvOfflineEngineNote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingExtra="3dp"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="مدل‌های ترجمهٔ آفلاین ML Kit"
             android:textColor="@color/textPrimary"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -89,12 +219,36 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:lineSpacingExtra="3dp"
-            android:text="هر زبان یک مدل ترجمهٔ آفلاین به فارسی دارد (حدود ۳۰ مگابایت، بسته به دستگاه). مدل‌ها داخل APK نیستند و یک‌بار با اینترنت دانلود می‌شوند؛ بعد از آن ترجمه بدون اینترنت انجام می‌شود. ترجمهٔ آفلاین به سرویس‌های Google Play روی گوشی نیاز دارد."
+            android:text="هر زبان یک مدل ترجمهٔ آفلاین به فارسی دارد (حدود ۳۰ مگابایت، بسته به دستگاه). مدل‌ها یک‌بار با اینترنت دانلود می‌شوند؛ بعد از آن ترجمه بدون اینترنت انجام می‌شود. ترجمهٔ آفلاین ML Kit به سرویس‌های Google Play روی گوشی نیاز دارد."
             android:textColor="@color/textSecondary"
             android:textSize="13sp" />
 
         <LinearLayout
             android:id="@+id/translationModelsContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="مدل‌های ترجمهٔ آفلاین Mozilla Foxlet (Bergamot)"
+            android:textColor="@color/textPrimary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvFoxletSupport"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineSpacingExtra="3dp"
+            android:textColor="@color/textSecondary"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:id="@+id/foxletModelsContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />

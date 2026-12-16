@@ -35,6 +35,9 @@ import com.farsisub.app.audio.MicAudioSource
 import com.farsisub.app.audio.PcmAudioSource
 import com.farsisub.app.audio.PlaybackAudioSource
 import com.farsisub.app.overlay.OverlayController
+import com.farsisub.app.speech.SherpaEngine
+import com.farsisub.app.speech.SpeechEngine
+import com.farsisub.app.speech.SpeechEngineType
 import com.farsisub.app.speech.SpeechModelManager
 import com.farsisub.app.speech.SpeechModelMissingException
 import com.farsisub.app.speech.SpeechModels
@@ -81,7 +84,7 @@ class SubtitleService : Service() {
     private var currentMode: RunMode = RunMode.NONE
 
     private var audioSource: PcmAudioSource? = null
-    private var speechEngine: VoskEngine? = null
+    private var speechEngine: SpeechEngine? = null
     private var captureThread: Thread? = null
     private var mediaProjection: MediaProjection? = null
     private var projectionCallback: MediaProjection.Callback? = null
@@ -340,11 +343,22 @@ class SubtitleService : Service() {
                 if (!sessionActive) return@launch
 
                 val engine = withContext(Dispatchers.Default) {
-                    VoskEngine(
-                        modelDir = modelDir,
-                        onPartial = { text -> serviceScope.launch { handlePartial(text) } },
-                        onFinal = { segment -> serviceScope.launch { handleFinal(segment.text) } }
-                    ).also { it.load() }
+                    val created: SpeechEngine = if (selectedModel.engine == SpeechEngineType.SHERPA) {
+                        SherpaEngine(
+                            modelDir = modelDir,
+                            onPartial = { text -> serviceScope.launch { handlePartial(text) } },
+                            onFinal = { segment -> serviceScope.launch { handleFinal(segment.text) } },
+                            modelType = selectedModel.modelType ?: "zipformer2"
+                        )
+                    } else {
+                        VoskEngine(
+                            modelDir = modelDir,
+                            onPartial = { text -> serviceScope.launch { handlePartial(text) } },
+                            onFinal = { segment -> serviceScope.launch { handleFinal(segment.text) } }
+                        )
+                    }
+                    created.also { it.load() }
+                    created
                 }
                 if (!sessionActive) {
                     runCatching { engine.close() }
@@ -397,7 +411,7 @@ class SubtitleService : Service() {
 
     // ---------------------------------------------------------------- capture
 
-    private fun captureLoop(source: PcmAudioSource, engine: VoskEngine) {
+    private fun captureLoop(source: PcmAudioSource, engine: SpeechEngine) {
         var silentChunks = 0
         var hintedSilence = false
         try {

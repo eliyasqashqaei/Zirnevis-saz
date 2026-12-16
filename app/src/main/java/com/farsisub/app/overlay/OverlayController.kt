@@ -41,6 +41,7 @@ class OverlayController(
 
     private val subtitleView: View = LayoutInflater.from(context).inflate(R.layout.overlay_subtitle, null)
     private val bubbleView: View = LayoutInflater.from(context).inflate(R.layout.overlay_bubble, null)
+    private val closeTargetView: View = LayoutInflater.from(context).inflate(R.layout.overlay_close_target, null)
 
     private val tvPersian: TextView = subtitleView.findViewById(R.id.tvPersian)
     private val tvEnglish: TextView = subtitleView.findViewById(R.id.tvEnglish)
@@ -56,12 +57,13 @@ class OverlayController(
     private val btnCycleSpeech: TextView = subtitleView.findViewById(R.id.btnCycleSpeech)
     private val btnOpenAppSettings: TextView = subtitleView.findViewById(R.id.btnOpenAppSettings)
     private val resizeHandle: TextView = subtitleView.findViewById(R.id.resizeHandle)
-    private val bubbleText: TextView = bubbleView.findViewById(R.id.bubbleText)
 
     private var subtitleParams: WindowManager.LayoutParams? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
+    private var closeTargetParams: WindowManager.LayoutParams? = null
     private var subtitleAttached: Boolean = false
     private var bubbleAttached: Boolean = false
+    private var closeTargetAttached: Boolean = false
     private var collapsed: Boolean = false
     private var destroyed: Boolean = false
     private var paused: Boolean = false
@@ -120,6 +122,7 @@ class OverlayController(
         }
         removeSubtitle()
         removeBubble()
+        removeCloseTarget()
         collapsed = false
     }
 
@@ -167,23 +170,103 @@ class OverlayController(
         if (!canDraw()) return false
 
         val screen = screenSize()
-        val width = dp(88)
-        val height = dp(40)
+        val width = dp(BUBBLE_SIZE_DP)
+        val height = dp(BUBBLE_SIZE_DP)
         val params = baseParams(width, height)
         val savedX = prefs.windowX
         val savedY = prefs.windowY
-        params.x = if (savedX >= 0) savedX.coerceIn(0, (screen.width - width).coerceAtLeast(0)) else dp(12)
-        params.y = if (savedY >= 0) savedY.coerceIn(0, (screen.height - height).coerceAtLeast(0)) else (screen.height / 3).coerceAtLeast(0)
+        params.x = if (savedX >= 0) savedX.coerceIn(0, (screen.width - width).coerceAtLeast(0))
+        else (screen.width - width - dp(10)).coerceAtLeast(0)
+        params.y = if (savedY >= 0) savedY.coerceIn(0, (screen.height - height).coerceAtLeast(0))
+        else (screen.height / 3).coerceAtLeast(0)
         bubbleParams = params
 
         return try {
             windowManager.addView(bubbleView, params)
             bubbleAttached = true
+            snapBubbleToCorner()
             true
         } catch (t: Throwable) {
             bubbleParams = null
             false
         }
+    }
+
+    private fun attachCloseTarget(): Boolean {
+        if (destroyed || closeTargetAttached) return closeTargetAttached
+        if (!canDraw()) return false
+        val screen = screenSize()
+        val size = dp(CLOSE_TARGET_SIZE_DP)
+        val params = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        )
+        params.gravity = Gravity.TOP or Gravity.LEFT
+        params.x = ((screen.width - size) / 2).coerceAtLeast(0)
+        params.y = ((screen.height - size) / 2).coerceAtLeast(0)
+        closeTargetParams = params
+        return try {
+            windowManager.addView(closeTargetView, params)
+            closeTargetAttached = true
+            true
+        } catch (t: Throwable) {
+            closeTargetParams = null
+            closeTargetAttached = false
+            false
+        }
+    }
+
+    private fun removeCloseTarget() {
+        if (closeTargetAttached) {
+            runCatching { windowManager.removeView(closeTargetView) }
+            closeTargetAttached = false
+        }
+        closeTargetParams = null
+        runCatching { closeTargetView.scaleX = 1f; closeTargetView.scaleY = 1f; closeTargetView.alpha = 1f }
+    }
+
+    private fun isOverCloseTarget(x: Int, y: Int, width: Int, height: Int): Boolean {
+        val screen = screenSize()
+        val cx = x + width / 2f
+        val cy = y + height / 2f
+        val dx = cx - screen.width / 2f
+        val dy = cy - screen.height / 2f
+        val radius = dp(CLOSE_TARGET_SIZE_DP) * 0.78f
+        return dx * dx + dy * dy <= radius * radius
+    }
+
+    private fun snapBubbleToCorner() {
+        val params = bubbleParams ?: return
+        if (!bubbleAttached) return
+        val screen = screenSize()
+        val margin = dp(10)
+        val left = margin
+        val right = (screen.width - params.width - margin).coerceAtLeast(left)
+        val top = margin
+        val bottom = (screen.height - params.height - margin).coerceAtLeast(top)
+        val corners = listOf(
+            left to top,
+            right to top,
+            left to bottom,
+            right to bottom
+        )
+        val cx = params.x + params.width / 2f
+        val cy = params.y + params.height / 2f
+        val nearest = corners.minByOrNull { (x, y) ->
+            val dx = cx - (x + params.width / 2f)
+            val dy = cy - (y + params.height / 2f)
+            dx * dx + dy * dy
+        } ?: (left to top)
+        params.x = nearest.first
+        params.y = nearest.second
+        runCatching { windowManager.updateViewLayout(bubbleView, params) }
+        prefs.windowX = params.x
+        prefs.windowY = params.y
     }
 
     private fun removeSubtitle() {
@@ -238,7 +321,11 @@ class OverlayController(
 
     private fun refreshConnectedInfo() {
         val mode = prefs.translationMode
-        val modeText = if (mode == TranslationMode.OFFLINE) "آفلاین (ML Kit)" else "آنلاین (${prefs.onlineProvider.title})"
+        val modeText = if (mode == TranslationMode.OFFLINE) {
+            "آفلاین (${prefs.offlineTranslationEngine.title})"
+        } else {
+            "آنلاین (${prefs.onlineProvider.title})"
+        }
         val speech = SpeechModels.byId(prefs.speechModelId)
         tvConnected.text = "حالت: $modeText\nتشخیص صدا: ${speech.title} (${SpeechModels.persianName(speech.languageCode)})\nترجمه: ${if (paused) "متوقف" else "فعال"}"
         btnToggleMode.text = "حالت: ${if (mode == TranslationMode.OFFLINE) "آفلاین" else "آنلاین"}"
@@ -299,7 +386,6 @@ class OverlayController(
         btnCollapse.setTextColor(buttonColor)
         resizeHandle.setTextColor(buttonColor)
         tvHandle.setTextColor(Color.argb(150, Color.red(textColor), Color.green(textColor), Color.blue(textColor)))
-        bubbleText.setTextColor(Color.WHITE)
 
         if (subtitleAttached) {
             val params = subtitleParams ?: return
@@ -409,7 +495,9 @@ class OverlayController(
             }
         }
 
-        // Bubble: tap to expand, drag to move.
+        // Bubble: tap to expand, drag to move. Dragging shows a red X target in the
+        // middle of the screen; dropping the bubble on it closes the service completely.
+        // Releasing anywhere else snaps the bubble to the nearest screen corner.
         var bubbleDownX = 0f
         var bubbleDownY = 0f
         var bubbleStartX = 0
@@ -429,28 +517,43 @@ class OverlayController(
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - bubbleDownX).toInt()
                     val dy = (event.rawY - bubbleDownY).toInt()
-                    if (abs(dx) > 6 || abs(dy) > 6) bubbleMoved = true
+                    if (!bubbleMoved && (abs(dx) > dp(5) || abs(dy) > dp(5))) {
+                        bubbleMoved = true
+                        attachCloseTarget()
+                    }
                     val screen = screenSize()
                     params.x = (bubbleStartX + dx).coerceIn(0, (screen.width - params.width).coerceAtLeast(0))
                     params.y = (bubbleStartY + dy).coerceIn(0, (screen.height - params.height).coerceAtLeast(0))
                     runCatching { windowManager.updateViewLayout(bubbleView, params) }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val screen = screenSize()
-                    val trashZone = params.y > screen.height - dp(100) &&
-                        kotlin.math.abs(params.x - (screen.width / 2)) < dp(70)
-                    if (trashZone) {
-                        onCloseClicked()
-                    } else if (!bubbleMoved) {
-                        expand()
-                    } else {
-                        prefs.windowX = params.x
-                        prefs.windowY = params.y
+                    if (closeTargetAttached) {
+                        val over = isOverCloseTarget(params.x, params.y, params.width, params.height)
+                        runCatching {
+                            val scale = if (over) 1.18f else 1f
+                            closeTargetView.scaleX = scale
+                            closeTargetView.scaleY = scale
+                            closeTargetView.alpha = if (over) 1f else 0.9f
+                        }
                     }
                     true
                 }
-                MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_UP -> {
+                    if (bubbleMoved && isOverCloseTarget(params.x, params.y, params.width, params.height)) {
+                        removeCloseTarget()
+                        onCloseClicked()
+                    } else if (!bubbleMoved) {
+                        removeCloseTarget()
+                        expand()
+                    } else {
+                        removeCloseTarget()
+                        snapBubbleToCorner()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    removeCloseTarget()
+                    if (bubbleMoved) snapBubbleToCorner()
+                    true
+                }
                 else -> true
             }
         }
@@ -493,5 +596,7 @@ class OverlayController(
     companion object {
         private const val MIN_WIDTH_DP = 180
         private const val MIN_HEIGHT_DP = 84
+        private const val BUBBLE_SIZE_DP = 58
+        private const val CLOSE_TARGET_SIZE_DP = 84
     }
 }

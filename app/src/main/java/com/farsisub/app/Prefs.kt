@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
 import com.farsisub.app.speech.SpeechModels
+import com.farsisub.app.translate.OfflineTranslationEngine
 import com.farsisub.app.translate.OnlineProvider
 import com.farsisub.app.translate.TranslationMode
 
@@ -31,6 +32,11 @@ class Prefs(context: Context) {
     var showEnglish: Boolean
         get() = sp.getBoolean(KEY_SHOW_ENGLISH, true)
         set(value) = sp.edit().putBoolean(KEY_SHOW_ENGLISH, value).apply()
+
+    /** In-app dark skin. Default is dark because the app is designed for subtitles at night. */
+    var darkTheme: Boolean
+        get() = sp.getBoolean(KEY_DARK_THEME, true)
+        set(value) = sp.edit().putBoolean(KEY_DARK_THEME, value).apply()
 
     /**
      * Experimental: translate partial (unfinished) text. Off by default because it adds
@@ -96,7 +102,12 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_LIBRE_API_KEY, "") ?: ""
         set(value) = sp.edit().putString(KEY_LIBRE_API_KEY, value.trim()).apply()
 
-    /** Currently selected Vosk speech model id (see SpeechModels). */
+    /** Selected offline translation engine: ML Kit or Mozilla Foxlet (Bergamot). */
+    var offlineTranslationEngine: OfflineTranslationEngine
+        get() = OfflineTranslationEngine.fromName(sp.getString(KEY_OFFLINE_ENGINE, OfflineTranslationEngine.MLKIT.name))
+        set(value) = sp.edit().putString(KEY_OFFLINE_ENGINE, value.name).apply()
+
+    /** Currently selected speech model id (see SpeechModels). */
     var speechModelId: String
         get() {
             val saved = sp.getString(KEY_SPEECH_MODEL, SpeechModels.DEFAULT_ID) ?: SpeechModels.DEFAULT_ID
@@ -192,6 +203,8 @@ class Prefs(context: Context) {
         private const val KEY_BG_ALPHA = "bg_alpha"
         private const val KEY_BG_COLOR = "bg_color"
         private const val KEY_SHOW_ENGLISH = "show_english"
+        private const val KEY_DARK_THEME = "dark_theme"
+        private const val KEY_OFFLINE_ENGINE = "offline_translation_engine"
         private const val KEY_LIVE_PARTIAL = "live_partial_translation"
         private const val KEY_WINDOW_WIDTH = "window_width_dp"
         private const val KEY_WINDOW_HEIGHT = "window_height_dp"
