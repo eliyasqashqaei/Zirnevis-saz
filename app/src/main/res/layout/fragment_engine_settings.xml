@@ -42,7 +42,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="تشخیص گفتار (انگلیسی به متن)"
+                    android:text="تشخیص گفتار (صدا به متن)"
                     android:textColor="@color/textPrimary"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -52,7 +52,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="موتور Vosk به‌صورت آفلاین و جریانی روی گوشی اجرا می‌شود. مدل واقعی vosk-model-small-en-us-0.15 (حدود ۴۰ مگابایت) داخل APK قرار دارد و در اولین اجرا در حافظهٔ برنامه باز می‌شود."
+                    android:text="موتور Vosk به‌صورت آفلاین و جریانی روی گوشی اجرا می‌شود. مدل کوچک انگلیسی داخل APK است و مدل‌های بیشتر (انگلیسی بزرگ، آلمانی، اسپانیایی، ترکی، ژاپنی، کره‌ای) را می‌توانید از بخش «مدل‌ها» دانلود و انتخاب کنید."
                     android:textColor="@color/textSecondary"
                     android:textSize="14sp" />
 
@@ -61,6 +61,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="2dp"
                     android:textColor="@color/primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -86,7 +87,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="روش ترجمه (انگلیسی به فارسی)"
+                    android:text="روش ترجمه (به فارسی)"
                     android:textColor="@color/textPrimary"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -102,13 +103,13 @@
                         android:id="@+id/rbOffline"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="آفلاین — ML Kit روی دستگاه (نیاز به دانلود یک‌بارهٔ مدل)" />
+                        android:text="آفلاین — ML Kit روی گوشی (نیاز به دانلود یک‌بارهٔ مدل زبان)" />
 
                     <RadioButton
                         android:id="@+id/rbOnline"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="آنلاین — MyMemory با جایگزین Google (نیاز به اینترنت)" />
+                        android:text="آنلاین — سرویس اینترنتی (نیاز به اینترنت)" />
                 </RadioGroup>
 
                 <TextView
@@ -119,6 +120,194 @@
                     android:lineSpacingExtra="3dp"
                     android:textColor="@color/textSecondary"
                     android:textSize="13sp" />
+
+                <LinearLayout
+                    android:id="@+id/layoutOnlineProviders"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="سرویس ترجمهٔ آنلاین"
+                        android:textColor="@color/textPrimary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <RadioGroup
+                        android:id="@+id/rgOnlineProvider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:orientation="vertical">
+
+                        <RadioButton
+                            android:id="@+id/rbProviderMyMemory"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="MyMemory (بدون کلید)" />
+
+                        <RadioButton
+                            android:id="@+id/rbProviderGoogle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Google (بدون کلید)" />
+
+                        <RadioButton
+                            android:id="@+id/rbProviderGemini"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Gemini (با کلید رایگان شخصی)" />
+
+                        <RadioButton
+                            android:id="@+id/rbProviderLibre"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="LibreTranslate (سرور دلخواه)" />
+                    </RadioGroup>
+
+                    <TextView
+                        android:id="@+id/tvProviderHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingExtra="3dp"
+                        android:textColor="@color/textSecondary"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutGemini"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="کلید Gemini (فقط روی همین گوشی ذخیره می‌شود)"
+                            android:textColor="@color/textPrimary"
+                            android:textSize="13sp" />
+
+                        <EditText
+                            android:id="@+id/etGeminiKey"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_input"
+                            android:hint="AIza..."
+                            android:inputType="textPassword"
+                            android:padding="12dp"
+                            android:textColor="@color/textPrimary"
+                            android:textColorHint="@color/textSecondary"
+                            android:textDirection="ltr"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="نام مدل Gemini (اختیاری؛ پیش‌فرض gemini-3.5-flash-lite)"
+                            android:textColor="@color/textPrimary"
+                            android:textSize="13sp" />
+
+                        <EditText
+                            android:id="@+id/etGeminiModel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_input"
+                            android:hint="gemini-3.5-flash-lite"
+                            android:inputType="textNoSuggestions"
+                            android:padding="12dp"
+                            android:textColor="@color/textPrimary"
+                            android:textColorHint="@color/textSecondary"
+                            android:textDirection="ltr"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:text="کلید رایگان را از aistudio.google.com/apikey بگیرید. اگر مدل واردشده در دسترس نباشد، برنامه مدل‌های رایگان رایج را امتحان می‌کند و در نهایت به Google/MyMemory برمی‌گردد."
+                            android:textColor="@color/textSecondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/layoutLibre"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="آدرس کامل سرور LibreTranslate (باید با https:// شروع شود)"
+                            android:textColor="@color/textPrimary"
+                            android:textSize="13sp" />
+
+                        <EditText
+                            android:id="@+id/etLibreUrl"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_input"
+                            android:hint="https://your-server.example/translate"
+                            android:inputType="textUri"
+                            android:padding="12dp"
+                            android:textColor="@color/textPrimary"
+                            android:textColorHint="@color/textSecondary"
+                            android:textDirection="ltr"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="کلید API سرور (در صورت نیاز؛ اختیاری)"
+                            android:textColor="@color/textPrimary"
+                            android:textSize="13sp" />
+
+                        <EditText
+                            android:id="@+id/etLibreApiKey"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_input"
+                            android:hint="اختیاری"
+                            android:inputType="textPassword"
+                            android:padding="12dp"
+                            android:textColor="@color/textPrimary"
+                            android:textColorHint="@color/textSecondary"
+                            android:textDirection="ltr"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:text="سرور رسمی libretranslate.com کلید می‌خواهد؛ می‌توانید LibreTranslate را روی سرور خودتان اجرا کنید. در صورت خطا، Google و MyMemory امتحان می‌شوند."
+                            android:textColor="@color/textSecondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSaveProviderSettings"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="ذخیرهٔ تنظیمات سرویس"
+                        app:cornerRadius="12dp" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -150,7 +339,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="یک جملهٔ انگلیسی بنویسید و ترجمهٔ فارسی واقعی را با روش انتخاب‌شده ببینید."
+                    android:text="یک جملهٔ انگلیسی بنویسید و ترجمهٔ فارسی واقعی را با روش و سرویس انتخاب‌شده ببینید. خطاها به فارسی نمایش داده می‌شوند."
                     android:textColor="@color/textSecondary"
                     android:textSize="13sp" />
 
@@ -196,7 +385,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:lineSpacingExtra="3dp"
-            android:text="حالت آفلاین به سرویس‌های Google Play روی گوشی نیاز دارد. اگر این سرویس‌ها نصب نباشند، از حالت آنلاین استفاده کنید. در حالت آفلاین، اولین ترجمه مدل را دانلود می‌کند؛ بعد از آن نیازی به اینترنت نیست."
+            android:text="حالت آفلاین به سرویس‌های Google Play روی گوشی نیاز دارد. در حالت آنلاین، متن تشخیص‌داده‌شده به سرویس انتخابی فرستاده می‌شود. هیچ کلید API در برنامه قرار ندارد؛ کلیدهای Gemini و LibreTranslate را خودتان وارد می‌کنید و فقط در حافظهٔ خصوصی برنامه روی همین گوشی ذخیره می‌شوند."
             android:textColor="@color/textSecondary"
             android:textSize="12sp" />
     </LinearLayout>

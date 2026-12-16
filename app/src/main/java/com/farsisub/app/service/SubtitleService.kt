@@ -35,11 +35,14 @@ import com.farsisub.app.audio.MicAudioSource
 import com.farsisub.app.audio.PcmAudioSource
 import com.farsisub.app.audio.PlaybackAudioSource
 import com.farsisub.app.overlay.OverlayController
+import com.farsisub.app.speech.SpeechModelManager
+import com.farsisub.app.speech.SpeechModelMissingException
+import com.farsisub.app.speech.SpeechModels
 import com.farsisub.app.speech.VoskEngine
-import com.farsisub.app.speech.VoskModelInstaller
 import com.farsisub.app.translate.TranslationErrorKind
 import com.farsisub.app.translate.TranslationException
 import com.farsisub.app.translate.TranslationManager
+import com.farsisub.app.translate.TranslationMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,10 +50,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -65,10 +67,11 @@ class SubtitleService : Service() {
     private lateinit var translationManager: TranslationManager
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val translationMutex = Mutex()
 
     private var sessionJob: Job? = null
+    private var translationWorkerJob: Job? = null
     private var partialTranslationJob: Job? = null
+    private var translationChannel: Channel<LiveSegment>? = null
 
     @Volatile
     private var sessionActive: Boolean = false
@@ -86,8 +89,17 @@ class SubtitleService : Service() {
     private var lastPersianLine: String = ""
     private var partialSeq: Long = 0
     private var finalSeq: Long = 0
-    private var displaySeq: Long = 0
-    private val recentFinals = ArrayDeque<String>()
+    private var latestFinalId: Long = 0
+    private var lastAcceptedFinalNormalized: String = ""
+    private var lastAcceptedFinalAtMs: Long = 0
+    private var pendingTranslations: Int = 0
+    private var translationBusy: Boolean = false
+
+    private data class LiveSegment(
+        val id: Long,
+        val english: String,
+        val normalized: String
+    )
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -302,6 +314,8 @@ class SubtitleService : Service() {
         }
 
         overlay.setSubtitle("", "در حال آماده‌سازی مدل صوتی…")
+        translationChannel = Channel(Channel.UNLIMITED)
+        startTranslationWorker()
         ServiceState.set(
             ServiceSnapshot(
                 running = true,
@@ -313,10 +327,11 @@ class SubtitleService : Service() {
         )
         updateNotification(if (mode == RunMode.LIVE) "حالت زنده • در حال آماده‌سازی" else "حالت مستقل • در حال آماده‌سازی")
 
+        val selectedModel = SpeechModels.byId(prefs.speechModelId)
         sessionJob = serviceScope.launch {
             try {
                 val modelDir = withContext(Dispatchers.IO) {
-                    VoskModelInstaller.ensureInstalled(applicationContext)
+                    SpeechModelManager.ensureInstalled(applicationContext, selectedModel.id)
                 }
                 if (!sessionActive) return@launch
 
@@ -324,7 +339,7 @@ class SubtitleService : Service() {
                     VoskEngine(
                         modelDir = modelDir,
                         onPartial = { text -> serviceScope.launch { handlePartial(text) } },
-                        onFinal = { text -> serviceScope.launch { handleFinal(text) } }
+                        onFinal = { segment -> serviceScope.launch { handleFinal(segment.text) } }
                     ).also { it.load() }
                 }
                 if (!sessionActive) {
@@ -347,7 +362,7 @@ class SubtitleService : Service() {
                 ServiceState.update {
                     it.copy(
                         status = SubtitleStatus.RECEIVING,
-                        detail = "در حال دریافت صدا؛ منتظر گفتار انگلیسی…"
+                        detail = "در حال دریافت صدا؛ منتظر گفتار ${SpeechModels.persianName(selectedModel.languageCode)}…"
                     )
                 }
                 overlay.setSubtitle("", "در حال گوش دادن…")
@@ -359,6 +374,14 @@ class SubtitleService : Service() {
                 Log.d(TAG, "Session preparation cancelled")
                 runCatching { source.stop() }
                 runCatching { source.release() }
+            } catch (e: SpeechModelMissingException) {
+                Log.w(TAG, "Selected speech model is not installed", e)
+                if (sessionActive) {
+                    failSession(
+                        SubtitleStatus.MODEL_ERROR,
+                        e.message ?: "مدل صوتی انتخاب‌شده نصب نشده است؛ از بخش «مدل‌ها» آن را دانلود کنید."
+                    )
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "Speech pipeline failed to start", t)
                 if (sessionActive) {
@@ -428,6 +451,88 @@ class SubtitleService : Service() {
 
     // ---------------------------------------------------------------- subtitles
 
+    private fun currentSpeechLanguage(): String = SpeechModels.byId(prefs.speechModelId).languageCode
+
+    /**
+     * Single FIFO worker. Every finalized sentence is translated exactly once, in arrival
+     * order, and a new sentence never cancels a translation that is still waiting or running.
+     */
+    private fun startTranslationWorker() {
+        translationWorkerJob?.cancel()
+        translationWorkerJob = serviceScope.launch {
+            val channel = translationChannel ?: return@launch
+            for (segment in channel) {
+                translationBusy = true
+                try {
+                    if (!sessionActive) break
+                    val mode = prefs.translationMode
+                    val provider = prefs.onlineProvider
+                    val sourceLang = currentSpeechLanguage()
+                    val result = translationManager.translate(segment.english, mode, sourceLang, provider)
+                    if (!sessionActive) break
+                    result.onSuccess { translated -> handleTranslated(segment, translated) }
+                        .onFailure { error -> handleTranslationFailure(segment, error) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    if (sessionActive) handleTranslationFailure(segment, t)
+                } finally {
+                    translationBusy = false
+                    pendingTranslations = (pendingTranslations - 1).coerceAtLeast(0)
+                    if (sessionActive) {
+                        ServiceState.update { snapshot ->
+                            if (snapshot.status == SubtitleStatus.TRANSLATING && pendingTranslations > 0) {
+                                snapshot.copy(detail = queueDetail())
+                            } else {
+                                snapshot
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun queueDetail(): String =
+        if (pendingTranslations <= 1) "در حال ترجمه به فارسی…"
+        else "در حال ترجمه به فارسی… ($pendingTranslations جمله در صف)"
+
+    private fun handleTranslated(segment: LiveSegment, translated: String) {
+        if (!sessionActive) return
+        val persian = translated.trim()
+        if (persian.isEmpty()) {
+            if (segment.id == latestFinalId) {
+                showTranslationError(
+                    segment.english,
+                    TranslationException(TranslationErrorKind.UNKNOWN, "ترجمهٔ خالی دریافت شد.")
+                )
+            }
+            return
+        }
+        // Older results are kept in the translation cache. Do not overwrite the English text
+        // of a newer sentence that is already on screen.
+        if (segment.id != latestFinalId) return
+        lastPersianLine = persian
+        overlay.setSubtitle(segment.english, persian)
+        ServiceState.update {
+            it.copy(
+                status = SubtitleStatus.SHOWING,
+                detail = "نمایش زیرنویس",
+                english = segment.english,
+                persian = persian
+            )
+        }
+        updateNotification(
+            if (currentMode == RunMode.LIVE) "FarsiSub • حالت زنده" else "FarsiSub • حالت مستقل"
+        )
+    }
+
+    private fun handleTranslationFailure(segment: LiveSegment, error: Throwable) {
+        // A failure of an older queued sentence must not replace the current subtitle.
+        if (segment.id != latestFinalId) return
+        showTranslationError(segment.english, error)
+    }
+
     private fun handlePartial(text: String) {
         if (!sessionActive) return
         val clean = text.trim()
@@ -437,29 +542,37 @@ class SubtitleService : Service() {
         partialSeq++
         val myPartial = partialSeq
         val myFinal = finalSeq
-        displaySeq++
 
-        val liveTranslate = prefs.livePartialTranslation
-        val provisional = if (liveTranslate) "…" else lastPersianLine.ifBlank { "در حال ترجمه…" }
-        overlay.setSubtitle(clean, provisional)
+        // Always show the current English text immediately so the overlay never stays empty
+        // on a "waiting for translation" message.
+        overlay.setSubtitle(clean, "…")
         ServiceState.update {
             it.copy(
                 status = SubtitleStatus.RECOGNIZING,
                 detail = "در حال تشخیص گفتار…",
                 english = clean,
-                persian = provisional
+                persian = "…"
             )
         }
 
         partialTranslationJob?.cancel()
-        if (!liveTranslate) return
+        partialTranslationJob = null
+
+        // Partial translation is optional and offline-only, and only runs while the final
+        // sentence queue is idle. Online mode never sends unfinished text to a server.
+        if (!prefs.livePartialTranslation) return
+        if (prefs.translationMode != TranslationMode.OFFLINE) return
+        if (pendingTranslations > 0 || translationBusy) return
+        val sourceLang = currentSpeechLanguage()
+        if (!prefs.isTranslationModelDownloaded(sourceLang)) return
 
         partialTranslationJob = serviceScope.launch {
             delay(PARTIAL_TRANSLATE_DELAY_MS)
             if (!sessionActive || myPartial != partialSeq || myFinal != finalSeq) return@launch
-            val mode = prefs.translationMode
-            val result = translationManager.translate(clean, mode)
+            if (pendingTranslations > 0 || translationBusy) return@launch
+            val result = translationManager.translate(clean, TranslationMode.OFFLINE, sourceLang)
             if (!sessionActive || myPartial != partialSeq || myFinal != finalSeq) return@launch
+            if (pendingTranslations > 0) return@launch
             result.onSuccess { translated ->
                 val persian = translated.trim()
                 if (persian.isNotEmpty()) {
@@ -473,8 +586,6 @@ class SubtitleService : Service() {
                         )
                     }
                 }
-            }.onFailure { error ->
-                showTranslationError(clean, error)
             }
         }
     }
@@ -484,73 +595,67 @@ class SubtitleService : Service() {
         val clean = text.trim().replace(Regex("\\s+"), " ")
         if (clean.isEmpty()) return
         val normalized = normalizeForDedupe(clean)
-        if (normalized.isEmpty() || recentFinals.contains(normalized)) return
-        recentFinals.addLast(normalized)
-        while (recentFinals.size > 4) recentFinals.removeFirst()
+        if (normalized.isEmpty()) return
+
+        // Drop only an immediate duplicate of the previous final (Vosk sometimes repeats the
+        // same endpoint). A sentence repeated later in the video is still translated.
+        val now = System.currentTimeMillis()
+        if (normalized == lastAcceptedFinalNormalized &&
+            now - lastAcceptedFinalAtMs < FINAL_DUPLICATE_WINDOW_MS
+        ) {
+            return
+        }
+        lastAcceptedFinalNormalized = normalized
+        lastAcceptedFinalAtMs = now
 
         lastPartialEnglish = ""
         partialTranslationJob?.cancel()
+        partialTranslationJob = null
         partialSeq++
         finalSeq++
         val myFinal = finalSeq
-        displaySeq++
-        val myDisplay = displaySeq
+        latestFinalId = myFinal
+        pendingTranslations++
 
-        overlay.setSubtitle(clean, "در حال ترجمه…")
+        // Show the English sentence at once; the Persian text replaces "…" when ready.
+        overlay.setSubtitle(clean, "…")
         ServiceState.update {
             it.copy(
                 status = SubtitleStatus.TRANSLATING,
-                detail = "در حال ترجمه به فارسی…",
+                detail = queueDetail(),
                 english = clean,
-                persian = "در حال ترجمه…"
+                persian = "…"
             )
         }
         updateNotification("FarsiSub • در حال ترجمه")
 
-        serviceScope.launch {
-            val mode = prefs.translationMode
-            val result = translationMutex.withLock {
-                if (!sessionActive || myFinal != finalSeq || myDisplay != displaySeq) return@withLock null
-                translationManager.translate(clean, mode)
-            }
-            if (result == null || !sessionActive || myFinal != finalSeq || myDisplay != displaySeq) return@launch
-            result.onSuccess { translated ->
-                val persian = translated.trim()
-                if (persian.isEmpty()) {
-                    showTranslationError(
-                        clean,
-                        TranslationException(TranslationErrorKind.UNKNOWN, "ترجمهٔ خالی دریافت شد.")
-                    )
-                    return@onSuccess
-                }
-                lastPersianLine = persian
-                overlay.setSubtitle(clean, persian)
-                ServiceState.update {
-                    it.copy(
-                        status = SubtitleStatus.SHOWING,
-                        detail = "نمایش زیرنویس",
-                        english = clean,
-                        persian = persian
-                    )
-                }
-                updateNotification(if (currentMode == RunMode.LIVE) "FarsiSub • حالت زنده" else "FarsiSub • حالت مستقل")
-            }.onFailure { error ->
-                showTranslationError(clean, error)
-            }
+        val segment = LiveSegment(myFinal, clean, normalized)
+        val channel = translationChannel
+        if (channel == null || channel.trySend(segment).isFailure) {
+            pendingTranslations = (pendingTranslations - 1).coerceAtLeast(0)
+            showTranslationError(
+                clean,
+                TranslationException(TranslationErrorKind.UNKNOWN, "صف ترجمه آماده نیست؛ سرویس را دوباره شروع کنید.")
+            )
         }
     }
 
     private fun showTranslationError(english: String, error: Throwable) {
         val kind = (error as? TranslationException)?.kind ?: TranslationErrorKind.UNKNOWN
         val status = when (kind) {
-            TranslationErrorKind.MODEL -> SubtitleStatus.MODEL_ERROR
-            TranslationErrorKind.INTERNET -> SubtitleStatus.INTERNET_ERROR
+            TranslationErrorKind.MODEL, TranslationErrorKind.CONFIG -> SubtitleStatus.MODEL_ERROR
+            TranslationErrorKind.INTERNET, TranslationErrorKind.AUTH,
+            TranslationErrorKind.RATE_LIMIT, TranslationErrorKind.TIMEOUT -> SubtitleStatus.INTERNET_ERROR
             TranslationErrorKind.UNKNOWN -> SubtitleStatus.ERROR
         }
         val detail = error.message?.takeIf { it.isNotBlank() } ?: "ترجمه ناموفق بود."
         val shortPersian = when (kind) {
             TranslationErrorKind.MODEL -> "خطای مدل ترجمه"
+            TranslationErrorKind.CONFIG -> "تنظیمات سرویس ناقص است"
             TranslationErrorKind.INTERNET -> "خطای اینترنت"
+            TranslationErrorKind.TIMEOUT -> "پایان زمان پاسخ سرویس"
+            TranslationErrorKind.RATE_LIMIT -> "محدودیت سرویس ترجمه"
+            TranslationErrorKind.AUTH -> "خطای کلید سرویس"
             TranslationErrorKind.UNKNOWN -> "خطای ترجمه"
         }
         overlay.setSubtitle(english, shortPersian)
@@ -566,7 +671,7 @@ class SubtitleService : Service() {
 
     private fun normalizeForDedupe(value: String): String =
         value.lowercase()
-            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
 
@@ -615,8 +720,12 @@ class SubtitleService : Service() {
         sessionActive = false
         sessionJob?.cancel()
         sessionJob = null
+        translationWorkerJob?.cancel()
+        translationWorkerJob = null
         partialTranslationJob?.cancel()
         partialTranslationJob = null
+        translationChannel?.close()
+        translationChannel = null
         serviceScope.coroutineContext.cancelChildren()
 
         val source = audioSource
@@ -648,8 +757,11 @@ class SubtitleService : Service() {
         lastPersianLine = ""
         partialSeq = 0
         finalSeq = 0
-        displaySeq = 0
-        recentFinals.clear()
+        latestFinalId = 0
+        lastAcceptedFinalNormalized = ""
+        lastAcceptedFinalAtMs = 0
+        pendingTranslations = 0
+        translationBusy = false
     }
 
     // ---------------------------------------------------------------- notification
@@ -738,6 +850,7 @@ class SubtitleService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val TAG = "SubtitleService"
         private const val PARTIAL_TRANSLATE_DELAY_MS = 650L
+        private const val FINAL_DUPLICATE_WINDOW_MS = 5000L
 
         fun startMic(context: Context) {
             val intent = Intent(context, SubtitleService::class.java).setAction(ACTION_START_MIC)

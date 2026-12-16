@@ -307,8 +307,8 @@
                     android:id="@+id/switchPartialTranslation"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="ترجمهٔ زندهٔ متن ناتمام (تأخیر کمتر، ترافیک بیشتر در حالت آنلاین)"
+                    android:checked="false"
+                    android:text="ترجمهٔ آزمایشی متن ناتمام (فقط آفلاین و وقتی صف جمله‌ها خالی است)"
                     android:textColor="@color/textPrimary" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

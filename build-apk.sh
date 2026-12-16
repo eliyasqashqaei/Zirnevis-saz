@@ -64,7 +64,8 @@ fi
   -Pandroid.injected.signing.key.password=farsisub-release
 
 APK="app/build/outputs/apk/release/app-release.apk"
+VERSION="1.1.0"
 mkdir -p dist
-cp "$APK" "dist/FarsiSub-v1.0.0.apk"
-sha256sum "dist/FarsiSub-v1.0.0.apk" | tee "dist/FarsiSub-v1.0.0.apk.sha256"
-echo "APK: $(pwd)/dist/FarsiSub-v1.0.0.apk"
+cp "$APK" "dist/FarsiSub-v$VERSION.apk"
+(cd dist && sha256sum "FarsiSub-v$VERSION.apk" | tee "FarsiSub-v$VERSION.apk.sha256")
+echo "APK: $(pwd)/dist/FarsiSub-v$VERSION.apk"

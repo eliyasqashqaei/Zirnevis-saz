@@ -27,16 +27,84 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="مدل‌های واقعی موردنیاز FarsiSub و وضعیت آن‌ها"
+            android:lineSpacingExtra="2dp"
+            android:text="مدل‌های صوتی و ترجمهٔ آفلاین را دانلود و انتخاب کنید. هیچ‌کدام داخل مخزن گیت نیستند و فقط روی گوشی شما ذخیره می‌شوند."
             android:textColor="@color/textSecondary"
             android:textSize="13sp" />
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/primaryContainer"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
+
+            <TextView
+                android:id="@+id/tvSelectedSpeechModel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="2dp"
+                android:padding="14dp"
+                android:textColor="@color/textPrimary"
+                android:textSize="14sp" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="مدل‌های تشخیص گفتار (Vosk)"
+            android:textColor="@color/textPrimary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineSpacingExtra="3dp"
+            android:text="مدل کوچک انگلیسی داخل APK است و بلافاصله در دسترس است. مدل‌های دیگر با اینترنت از سرور رسمی Vosk دانلود می‌شوند. مدل‌های بزرگ‌تر دقت بیشتری دارند اما به رم و فضای بیشتری نیاز دارند (به‌خصوص مدل‌های ۱ تا ۲ گیگابایتی). بعد از دانلود، مدل‌ها کاملاً آفلاین کار می‌کنند. مدل انتخاب‌شده در حالت زنده و مستقل استفاده می‌شود؛ برای ویدیو، مدل زبان انتخاب‌شده در صفحهٔ ویدیو لازم است."
+            android:textColor="@color/textSecondary"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:id="@+id/speechModelsContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="مدل‌های ترجمهٔ آفلاین (ML Kit)"
+            android:textColor="@color/textPrimary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineSpacingExtra="3dp"
+            android:text="هر زبان یک مدل ترجمهٔ آفلاین به فارسی دارد (حدود ۳۰ مگابایت، بسته به دستگاه). مدل‌ها داخل APK نیستند و یک‌بار با اینترنت دانلود می‌شوند؛ بعد از آن ترجمه بدون اینترنت انجام می‌شود. ترجمهٔ آفلاین به سرویس‌های Google Play روی گوشی نیاز دارد."
+            android:textColor="@color/textSecondary"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:id="@+id/translationModelsContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             app:cardBackgroundColor="@color/surface"
-            app:cardCornerRadius="18dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/stroke"
             app:strokeWidth="1dp">
@@ -45,14 +113,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="14dp">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="مدل تشخیص گفتار انگلیسی (Vosk)"
+                    android:text="سرویس‌های ترجمهٔ آنلاین (بدون دانلود مدل)"
                     android:textColor="@color/textPrimary"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -60,113 +128,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="vosk-model-small-en-us-0.15 — حدود ۴۰ مگابایت (فشرده). این مدل داخل APK قرار دارد و در اولین اجرای حالت زنده یا مستقل، در حافظهٔ خصوصی برنامه باز می‌شود. برای اجرا به اینترنت نیاز ندارد."
+                    android:text="MyMemory و Google بدون کلید کار می‌کنند. Gemini با کلید رایگان شخصی شما کار می‌کند و LibreTranslate به آدرس سرور سازگار با HTTPS نیاز دارد. کلیدها فقط در حافظهٔ خصوصی همین گوشی ذخیره می‌شوند و در سورس برنامه وجود ندارند. انتخاب سرویس و وارد کردن کلید در بخش «موتور» انجام می‌شود."
                     android:textColor="@color/textSecondary"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvVoskModelStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:textColor="@color/primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPrepareVosk"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="آماده‌سازی / بررسی مدل صوتی"
-                    app:cornerRadius="12dp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/surface"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/stroke"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="مدل ترجمهٔ آفلاین (ML Kit)"
-                    android:textColor="@color/textPrimary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:lineSpacingExtra="3dp"
-                    android:text="مدل ترجمهٔ انگلیسی به فارسی ML Kit — حدود ۳۰ مگابایت (بسته به دستگاه). این مدل داخل APK نیست و برای بار اول باید با اینترنت دانلود شود. بعد از دانلود، ترجمه کاملاً روی گوشی و بدون اینترنت انجام می‌شود."
-                    android:textColor="@color/textSecondary"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTranslateModelStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:textColor="@color/primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDownloadTranslate"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="دانلود مدل ترجمه"
-                    app:cornerRadius="12dp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/surface"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/stroke"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="ترجمهٔ آنلاین"
-                    android:textColor="@color/textPrimary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:lineSpacingExtra="3dp"
-                    android:text="به مدل نیاز ندارد، اما متن انگلیسی تشخیص‌داده‌شده به سرویس آنلاین (MyMemory و در صورت خطا Google) فرستاده می‌شود. این گزینه برای گوشی‌هایی است که مدل آفلاین روی آن‌ها دانلود یا اجرا نمی‌شود."
-                    android:textColor="@color/textSecondary"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -175,7 +139,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:lineSpacingExtra="3dp"
-            android:text="برای تغییر روش ترجمه به بخش «موتور» بروید. دانلود مدل ترجمهٔ ML Kit به سرویس‌های Google Play روی گوشی نیاز دارد."
+            android:text="نکته: اگر حافظه کم است، مدل‌های دانلودشده را می‌توانید حذف کنید. حذف مدل انتخاب‌شده باعث برگشت خودکار به مدل کوچک انگلیسی می‌شود. برای دانلود مدل‌های بزرگ، اتصال Wi-Fi و حداقل ۲ برابر حجم مدل فضای خالی لازم است."
             android:textColor="@color/textSecondary"
             android:textSize="12sp" />
     </LinearLayout>

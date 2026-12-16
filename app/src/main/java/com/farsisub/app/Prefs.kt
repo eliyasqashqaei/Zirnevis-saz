@@ -3,6 +3,8 @@ package com.farsisub.app
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
+import com.farsisub.app.speech.SpeechModels
+import com.farsisub.app.translate.OnlineProvider
 import com.farsisub.app.translate.TranslationMode
 
 /** All user settings live in one private SharedPreferences file. */
@@ -30,8 +32,12 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_SHOW_ENGLISH, true)
         set(value) = sp.edit().putBoolean(KEY_SHOW_ENGLISH, value).apply()
 
+    /**
+     * Experimental: translate partial (unfinished) text. Off by default because it adds
+     * latency/traffic; finalized sentences are always translated from a FIFO queue.
+     */
     var livePartialTranslation: Boolean
-        get() = sp.getBoolean(KEY_LIVE_PARTIAL, true)
+        get() = sp.getBoolean(KEY_LIVE_PARTIAL, false)
         set(value) = sp.edit().putBoolean(KEY_LIVE_PARTIAL, value).apply()
 
     var windowWidthDp: Int
@@ -66,9 +72,79 @@ class Prefs(context: Context) {
             if (value == TranslationMode.ONLINE) MODE_ONLINE else MODE_OFFLINE
         ).apply()
 
+    /** Selected online translation provider (only used when translationMode is ONLINE). */
+    var onlineProvider: OnlineProvider
+        get() = OnlineProvider.fromName(sp.getString(KEY_ONLINE_PROVIDER, OnlineProvider.MYMEMORY.name))
+        set(value) = sp.edit().putString(KEY_ONLINE_PROVIDER, value.name).apply()
+
+    /** Optional user-supplied Gemini API key. No key is bundled with the app. */
+    var geminiApiKey: String
+        get() = sp.getString(KEY_GEMINI_API_KEY, "") ?: ""
+        set(value) = sp.edit().putString(KEY_GEMINI_API_KEY, value.trim()).apply()
+
+    /** Gemini model id; can be changed by the user if Google renames models. */
+    var geminiModel: String
+        get() = sp.getString(KEY_GEMINI_MODEL, DEFAULT_GEMINI_MODEL) ?: DEFAULT_GEMINI_MODEL
+        set(value) = sp.edit().putString(KEY_GEMINI_MODEL, value.trim().ifBlank { DEFAULT_GEMINI_MODEL }).apply()
+
+    /** Full endpoint URL of a LibreTranslate-compatible server, for example https://host/translate. */
+    var libreTranslateUrl: String
+        get() = sp.getString(KEY_LIBRE_URL, "") ?: ""
+        set(value) = sp.edit().putString(KEY_LIBRE_URL, value.trim()).apply()
+
+    var libreTranslateApiKey: String
+        get() = sp.getString(KEY_LIBRE_API_KEY, "") ?: ""
+        set(value) = sp.edit().putString(KEY_LIBRE_API_KEY, value.trim()).apply()
+
+    /** Currently selected Vosk speech model id (see SpeechModels). */
+    var speechModelId: String
+        get() {
+            val saved = sp.getString(KEY_SPEECH_MODEL, SpeechModels.DEFAULT_ID) ?: SpeechModels.DEFAULT_ID
+            return if (SpeechModels.all.any { it.id == saved }) saved else SpeechModels.DEFAULT_ID
+        }
+        set(value) = sp.edit().putString(KEY_SPEECH_MODEL, value).apply()
+
+    /** Source language derived from the currently selected speech model. */
+    val speechLanguage: String
+        get() = SpeechModels.byId(speechModelId).languageCode
+
+    /** Language chosen for video subtitle processing. */
+    var videoLanguage: String
+        get() {
+            val saved = sp.getString(KEY_VIDEO_LANGUAGE, "en") ?: "en"
+            return if (SpeechModels.languages.any { it.code == saved }) saved else "en"
+        }
+        set(value) = sp.edit().putString(KEY_VIDEO_LANGUAGE, value).apply()
+
     var offlineModelDownloaded: Boolean
-        get() = sp.getBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, false)
-        set(value) = sp.edit().putBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, value).apply()
+        get() = sp.getBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, false) ||
+            isTranslationModelDownloaded("en")
+        set(value) {
+            if (value) markTranslationModelDownloaded("en")
+            else sp.edit().putBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, false).apply()
+        }
+
+    fun isTranslationModelDownloaded(languageCode: String): Boolean {
+        val saved = sp.getStringSet(KEY_TRANSLATION_MODELS, emptySet()) ?: emptySet()
+        if (languageCode in saved) return true
+        return languageCode == "en" && sp.getBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, false)
+    }
+
+    fun markTranslationModelDownloaded(languageCode: String) {
+        val saved = HashSet(sp.getStringSet(KEY_TRANSLATION_MODELS, emptySet()) ?: emptySet())
+        saved.add(languageCode)
+        val editor = sp.edit().putStringSet(KEY_TRANSLATION_MODELS, saved)
+        if (languageCode == "en") editor.putBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, true)
+        editor.apply()
+    }
+
+    fun clearTranslationModelDownloaded(languageCode: String) {
+        val saved = HashSet(sp.getStringSet(KEY_TRANSLATION_MODELS, emptySet()) ?: emptySet())
+        saved.remove(languageCode)
+        val editor = sp.edit().putStringSet(KEY_TRANSLATION_MODELS, saved)
+        if (languageCode == "en") editor.putBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, false)
+        editor.apply()
+    }
 
     fun resetSubtitleSettings() {
         sp.edit()
@@ -77,7 +153,7 @@ class Prefs(context: Context) {
             .putInt(KEY_BG_ALPHA, DEFAULT_BG_ALPHA)
             .putInt(KEY_BG_COLOR, Color.BLACK)
             .putBoolean(KEY_SHOW_ENGLISH, true)
-            .putBoolean(KEY_LIVE_PARTIAL, true)
+            .putBoolean(KEY_LIVE_PARTIAL, false)
             .putInt(KEY_WINDOW_WIDTH, DEFAULT_WINDOW_WIDTH_DP)
             .putInt(KEY_WINDOW_HEIGHT, DEFAULT_WINDOW_HEIGHT_DP)
             .putInt(KEY_WINDOW_X, -1)
@@ -97,6 +173,7 @@ class Prefs(context: Context) {
     companion object {
         const val CLOSE_STOP_SERVICE = "service"
         const val CLOSE_WINDOW = "window"
+        const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
         const val MIN_TEXT_SIZE = 14
         const val MAX_TEXT_SIZE = 40
@@ -123,6 +200,14 @@ class Prefs(context: Context) {
         private const val KEY_CLOSE_BEHAVIOR = "close_behavior"
         private const val KEY_TRANSLATION_MODE = "translation_mode"
         private const val KEY_OFFLINE_MODEL_DOWNLOADED = "offline_model_downloaded"
+        private const val KEY_ONLINE_PROVIDER = "online_provider"
+        private const val KEY_GEMINI_API_KEY = "gemini_api_key"
+        private const val KEY_GEMINI_MODEL = "gemini_model"
+        private const val KEY_LIBRE_URL = "libre_translate_url"
+        private const val KEY_LIBRE_API_KEY = "libre_translate_api_key"
+        private const val KEY_SPEECH_MODEL = "speech_model_id"
+        private const val KEY_VIDEO_LANGUAGE = "video_language"
+        private const val KEY_TRANSLATION_MODELS = "translation_models_downloaded"
         private const val MODE_OFFLINE = "offline"
         private const val MODE_ONLINE = "online"
     }

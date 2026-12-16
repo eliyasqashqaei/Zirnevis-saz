@@ -9,6 +9,10 @@
         android:icon="@drawable/ic_subtitles"
         android:title="زیرنویس" />
     <item
+        android:id="@+id/nav_video"
+        android:icon="@drawable/ic_video"
+        android:title="ویدیو" />
+    <item
         android:id="@+id/nav_engine"
         android:icon="@drawable/ic_mic"
         android:title="موتور" />
