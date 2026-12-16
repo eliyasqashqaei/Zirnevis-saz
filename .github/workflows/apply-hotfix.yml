@@ -1,0 +1,36 @@
+name: Apply v1.1.0 launch hotfix
+
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-hotfix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply hotfix archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL -A 'Mozilla/5.0' -o /tmp/page.html 'https://tmpfiles.org/wyAh2VLNhc5P/farsisub-hotfix.tar.gz'
+          URL=$(grep -oE 'https://tmpfiles.org/dl/[^"'\'' ]+' /tmp/page.html | head -n 1)
+          test -n "$URL"
+          curl -fsSL -A 'Mozilla/5.0' -o /tmp/hotfix.tar.gz "$URL"
+          echo 'e9e4ed05908fb4e078fceadfd2b4001361796eb8999dba45ded6902b9a8a5135  /tmp/hotfix.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/hotfix.tar.gz -C .
+          git config user.name 'FarsiSub Bot'
+          git config user.email 'farsisub-bot@users.noreply.github.com'
+          git add app/src/main/java/com/farsisub/app/MainActivity.kt app/src/main/res/layout/activity_main.xml app/src/main/res/menu/bottom_nav_menu.xml README.md RELEASE_NOTES.md
+          git commit -m 'Fix startup crash: limit bottom navigation to 5 items and move guide to top bar'
+          git push origin HEAD:main
