@@ -64,6 +64,8 @@ jobs:
 
       - name: Build signed release APK
         shell: bash
+        env:
+          VERSION: '1.1.0'
         run: |
           set -euo pipefail
           gradle --no-daemon --stacktrace assembleRelease \
@@ -74,6 +76,8 @@ jobs:
 
       - name: Verify APK and bundle the real model
         shell: bash
+        env:
+          VERSION: '1.1.0'
         run: |
           set -euo pipefail
           APK=app/build/outputs/apk/release/app-release.apk
@@ -81,20 +85,22 @@ jobs:
           BT="$ANDROID_HOME/build-tools/34.0.0"
           "$BT/apksigner" verify --verbose "$APK"
           "$BT/aapt" dump badging "$APK" | grep -m1 '^package:'
+          "$BT/aapt" dump badging "$APK" | grep -q "versionName='$VERSION'"
           unzip -l "$APK" | grep -q 'assets/vosk-model-en.zip'
           unzip -p "$APK" assets/vosk-model-en.zip | md5sum | grep -q '09ab50ccd62b674cbaa231b825f9c1cb'
           mkdir -p dist
-          cp "$APK" dist/FarsiSub-v1.0.0.apk
-          sha256sum dist/FarsiSub-v1.0.0.apk | tee dist/FarsiSub-v1.0.0.apk.sha256
-          ls -lh dist/FarsiSub-v1.0.0.apk
+          cp "$APK" "dist/FarsiSub-v$VERSION.apk"
+          (cd dist && sha256sum "FarsiSub-v$VERSION.apk" > "FarsiSub-v$VERSION.apk.sha256")
+          ls -lh "dist/FarsiSub-v$VERSION.apk"
+          cat "dist/FarsiSub-v$VERSION.apk.sha256"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FarsiSub-v1.0.0-apk
+          name: FarsiSub-v1.1.0-apk
           path: |
-            dist/FarsiSub-v1.0.0.apk
-            dist/FarsiSub-v1.0.0.apk.sha256
+            dist/FarsiSub-v1.1.0.apk
+            dist/FarsiSub-v1.1.0.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -104,12 +110,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
+          VERSION: '1.1.0'
         run: |
           set -euo pipefail
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/FarsiSub-v1.0.0.apk dist/FarsiSub-v1.0.0.apk.sha256 --clobber
+            gh release upload "$TAG" "dist/FarsiSub-v$VERSION.apk" "dist/FarsiSub-v$VERSION.apk.sha256" --clobber
           else
-            gh release create "$TAG" dist/FarsiSub-v1.0.0.apk dist/FarsiSub-v1.0.0.apk.sha256 \
-              --title "FarsiSub v1.0.0" \
+            gh release create "$TAG" "dist/FarsiSub-v$VERSION.apk" "dist/FarsiSub-v$VERSION.apk.sha256" \
+              --title "FarsiSub v$VERSION" \
               --notes-file RELEASE_NOTES.md
           fi
