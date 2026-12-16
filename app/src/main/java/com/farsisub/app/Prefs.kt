@@ -74,7 +74,7 @@ class Prefs(context: Context) {
 
     /** Selected online translation provider (only used when translationMode is ONLINE). */
     var onlineProvider: OnlineProvider
-        get() = OnlineProvider.fromName(sp.getString(KEY_ONLINE_PROVIDER, OnlineProvider.MYMEMORY.name))
+        get() = OnlineProvider.fromName(sp.getString(KEY_ONLINE_PROVIDER, OnlineProvider.GOOGLE.name))
         set(value) = sp.edit().putString(KEY_ONLINE_PROVIDER, value.name).apply()
 
     /** Optional user-supplied Gemini API key. No key is bundled with the app. */
