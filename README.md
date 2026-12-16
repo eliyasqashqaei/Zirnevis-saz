@@ -187,7 +187,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 ```
 app/src/main/java/com/farsisub/app/
-  MainActivity.kt              میزبان رابط کاربری و ناوبری پایین (۶ بخش)
+  MainActivity.kt              میزبان رابط کاربری، ناوبری پایین (۵ بخش) و دکمهٔ «راهنما» در نوار بالا
   Prefs.kt                     تنظیمات کاربر، مدل‌ها، سرویس آنلاین و کلیدهای شخصی
   ServiceState.kt              وضعیت مشترک سرویس زنده و رابط کاربری
   PermissionUtils.kt           بررسی و باز کردن مجوزها
