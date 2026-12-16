@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#90CAF9</color>
+    <color name="primaryDark">#64B5F6</color>
+    <color name="primaryContainer">#1E3A5F</color>
+    <color name="onPrimary">#0D1B2A</color>
+
+    <color name="background">#0F1419</color>
+    <color name="surface">#1A2028</color>
+    <color name="surfaceVariant">#242C36</color>
+    <color name="textPrimary">#E8ECF2</color>
+    <color name="textSecondary">#A9B2BF</color>
+    <color name="stroke">#2E3742</color>
+
+    <color name="success">#66BB6A</color>
+    <color name="successBg">#1B3A24</color>
+    <color name="warning">#FFB74D</color>
+    <color name="warningBg">#3A2E18</color>
+    <color name="error">#EF5350</color>
+    <color name="errorBg">#3A1F1F</color>
+
+    <color name="ic_launcher_bg">#0D47A1</color>
+</resources>
