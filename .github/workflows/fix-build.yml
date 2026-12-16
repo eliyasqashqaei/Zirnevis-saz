@@ -1,0 +1,47 @@
+name: Fix v1.1.0 compile errors
+
+on:
+  push:
+    paths:
+      - '.github/workflows/fix-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Patch Kotlin sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path('app/src/main/java/com/farsisub/app/service/SubtitleService.kt')
+          s = p.read_text(encoding='utf-8')
+          old = 'val result = translationManager.translate(clean, TranslationMode.OFFLINE, sourceLang)'
+          new = 'val result = translationManager.translate(clean, TranslationMode.OFFLINE, sourceLang, prefs.onlineProvider)'
+          assert old in s, 'SubtitleService patch anchor not found'
+          p.write_text(s.replace(old, new, 1), encoding='utf-8')
+
+          p = Path('app/src/main/java/com/farsisub/app/ui/ModelsFragment.kt')
+          s = p.read_text(encoding='utf-8')
+          old = '                    }.map { Unit }\n                }'
+          new = '                    }\n                    Result.success(Unit)\n                }'
+          assert old in s, 'ModelsFragment patch anchor not found'
+          p.write_text(s.replace(old, new, 1), encoding='utf-8')
+          PY
+          git config user.name 'FarsiSub Bot'
+          git config user.email 'farsisub-bot@users.noreply.github.com'
+          git add app/src/main/java/com/farsisub/app/service/SubtitleService.kt app/src/main/java/com/farsisub/app/ui/ModelsFragment.kt
+          git commit -m 'Fix compile errors in SubtitleService and ModelsFragment'
+          git push origin HEAD:main
