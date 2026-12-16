@@ -1,1 +1,183 @@
-placeholder
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/overlayRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToOutline="true"
+    android:layoutDirection="rtl"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/dragHandle"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:background="#22000000"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvHandle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical|start"
+            android:paddingStart="10dp"
+            android:paddingEnd="6dp"
+            android:singleLine="true"
+            android:text="≡ بکشید"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/btnSettings"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="تنظیمات"
+            android:gravity="center"
+            android:text="⚙"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/btnPause"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="توقف/ادامه"
+            android:gravity="center"
+            android:text="⏸"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/btnCollapse"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="مخفی کردن پنجره"
+            android:gravity="center"
+            android:text="−"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/btnClose"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="مخفی کردن به آیکون"
+            android:gravity="center"
+            android:text="×"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/settingsPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#18000000"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvConnected"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingExtra="2dp"
+            android:text="در حال بارگذاری…"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnToggleMode"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:background="#33000000"
+                android:gravity="center"
+                android:text="حالت: آفلاین"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnCycleProvider"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:background="#33000000"
+                android:gravity="center"
+                android:text="سرویس: Google"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/btnCycleSpeech"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="4dp"
+            android:background="#33000000"
+            android:gravity="center"
+            android:text="مدل صدا: English small"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnOpenAppSettings"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="4dp"
+            android:background="#33000000"
+            android:gravity="center"
+            android:text="تنظیمات کامل در برنامه"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingStart="10dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:id="@+id/tvPersian"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center_vertical|start"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="4"
+                android:text="…"
+                android:textDirection="rtl"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvEnglish"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="start"
+                android:maxLines="2"
+                android:paddingEnd="26dp"
+                android:textDirection="ltr"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/resizeHandle"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="bottom|left"
+            android:contentDescription="تغییر اندازه"
+            android:gravity="bottom|end"
+            android:padding="4dp"
+            android:text="◢"
+            android:textSize="15sp" />
+    </FrameLayout>
+</LinearLayout>
