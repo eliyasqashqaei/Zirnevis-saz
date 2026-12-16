@@ -10,12 +10,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download hotfix
         run: |
-          curl -fL -o /tmp/hotfix.tar.gz "https://tmpfiles.org/dl/1797461155.a30b51ecd7704991/wIA328mrZfZf/hotfix.tar.gz"
+          curl -fL -o /tmp/hotfix.tar.gz "https://tmpfiles.org/dl/1797461528.3821952a252a38ad/wQAz2smZJ3WK/hotfix.tar.gz"
           tar -xzf /tmp/hotfix.tar.gz
       - name: Commit and push
         run: |
           git config user.name "hotfix-bot"
           git config user.email "hotfix-bot@example.com"
           git add -A
-          git commit -m "FarsiSub v1.2.0: dark theme, bubble close target, background downloads, Foxlet and Sherpa engines" || echo "nothing to commit"
+          git commit -m "Bundle archive jars for reliable CI builds" || echo "nothing to commit"
           git push
