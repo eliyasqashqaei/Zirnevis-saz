@@ -1,0 +1,16 @@
+name: Apply hotfix
+on: workflow_dispatch
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create and push tag v1.2.3
+        run: |
+          git config user.name "hotfix-bot"
+          git config user.email "hotfix-bot@example.com"
+          if git rev-parse v1.2.3 >/dev/null 2>&1; then echo "tag exists"; else git tag v1.2.3; fi
+          git push origin v1.2.3
