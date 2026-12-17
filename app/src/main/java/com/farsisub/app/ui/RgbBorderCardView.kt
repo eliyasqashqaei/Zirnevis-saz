@@ -43,7 +43,7 @@ class RgbBorderCardView @JvmOverloads constructor(
 
         val half = borderPaint.strokeWidth / 2f
         borderRect.set(half, half, w - half, h - half)
-        val radius = (cardCornerRadius - half).coerceAtLeast(0f)
+        val corner = (radius - half).coerceAtLeast(0f)
         val cx = w / 2f
         val cy = h / 2f
 
@@ -57,7 +57,7 @@ class RgbBorderCardView @JvmOverloads constructor(
         val angle = (SystemClock.uptimeMillis() % 4000L) * 360f / 4000f
         shaderMatrix.setRotate(angle, cx, cy)
         borderPaint.shader?.setLocalMatrix(shaderMatrix)
-        canvas.drawRoundRect(borderRect, radius, radius, borderPaint)
+        canvas.drawRoundRect(borderRect, corner, corner, borderPaint)
 
         if (isAttachedToWindow && isShown) {
             postInvalidateOnAnimation()
