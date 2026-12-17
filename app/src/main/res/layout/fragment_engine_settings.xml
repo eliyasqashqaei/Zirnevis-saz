@@ -23,7 +23,7 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -67,9 +67,9 @@
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -311,9 +311,9 @@
                         app:cornerRadius="12dp" />
                 </LinearLayout>
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -381,7 +381,7 @@
                     android:textColor="@color/textPrimary"
                     android:textSize="15sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
         <TextView
             android:layout_width="match_parent"

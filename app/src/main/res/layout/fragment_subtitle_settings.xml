@@ -31,7 +31,7 @@
             android:textColor="@color/textSecondary"
             android:textSize="13sp" />
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -73,9 +73,9 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="12sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -130,9 +130,9 @@
                     android:layout_height="wrap_content"
                     android:max="100" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -250,9 +250,9 @@
                     </RadioGroup>
                 </HorizontalScrollView>
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -315,9 +315,9 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="12sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -359,9 +359,9 @@
                     android:text="ترجمهٔ آزمایشی متن ناتمام (فقط آفلاین و وقتی صف جمله‌ها خالی است)"
                     android:textColor="@color/textPrimary" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -407,7 +407,7 @@
                         android:text="فقط بستن پنجره؛ سرویس فعال بماند" />
                 </RadioGroup>
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnReset"

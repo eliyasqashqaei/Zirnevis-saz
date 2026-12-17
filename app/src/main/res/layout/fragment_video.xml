@@ -32,7 +32,7 @@
             android:textColor="@color/textSecondary"
             android:textSize="13sp" />
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -146,9 +146,9 @@
                     android:text="شروع زیرنویس‌گذاری و ترجمه"
                     app:cornerRadius="12dp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:id="@+id/cardVideoProgress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -211,7 +211,7 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="12sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardVideoResult"
@@ -275,7 +275,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:id="@+id/cardVideoPreview"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -365,7 +365,7 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="12sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
         <TextView
             android:layout_width="match_parent"

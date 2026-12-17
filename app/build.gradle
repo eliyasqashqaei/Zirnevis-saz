@@ -11,8 +11,8 @@ android {
         applicationId 'com.farsisub.app'
         minSdk 28
         targetSdk 34
-        versionCode 4
-        versionName '1.2.1'
+        versionCode 5
+        versionName '1.2.2'
 
         // Vosk ships native libraries for ARM and x86_64.
         ndk {
@@ -100,7 +100,11 @@ dependencies {
     implementation 'com.google.mlkit:translate:17.0.3'
 
     // Second offline translation engine: Mozilla Bergamot models via Foxlet (arm64).
-    implementation files('libs/foxlet-v0.5.0.aar')
+    // This is foxlet-v0.5.0.aar with its Kotlin stdlib calls remapped from the old
+    // top-level facade classes (CollectionsKt, StringsKt, ...) to the split facade
+    // classes used by kotlin-stdlib 2.2.21 (CollectionsKt__CollectionsKt, ...), so it
+    // does not fail with NoSuchMethodError at runtime. The native engine is unchanged.
+    implementation files('libs/foxlet-v0.5.0-compat.aar')
 
     // Needed to extract Sherpa tar.bz2 model archives on the phone (bundled jars avoid
     // Maven Central rate limits during CI builds).

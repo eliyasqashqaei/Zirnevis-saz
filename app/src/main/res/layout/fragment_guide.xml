@@ -23,7 +23,7 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -135,9 +135,9 @@
                     android:text="باز کردن تنظیمات برنامه در اندروید"
                     app:cornerRadius="12dp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -171,7 +171,7 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="14sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
@@ -208,7 +208,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -242,9 +242,9 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="14sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -278,6 +278,6 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="13sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
     </LinearLayout>
 </ScrollView>

@@ -53,7 +53,7 @@
             />
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -127,7 +127,7 @@
                     android:text="انتخاب پوشه از حافظه (مثلاً Downloads)"
                     app:cornerRadius="10dp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
         <TextView
             android:layout_width="match_parent"
@@ -153,7 +153,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical" />
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
@@ -207,7 +207,7 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="12sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
         <TextView
             android:layout_width="match_parent"
@@ -257,7 +257,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical" />
 
-        <com.google.android.material.card.MaterialCardView
+        <com.farsisub.app.ui.RgbBorderCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -291,7 +291,7 @@
                     android:textColor="@color/textSecondary"
                     android:textSize="13sp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.farsisub.app.ui.RgbBorderCardView>
 
         <TextView
             android:layout_width="match_parent"
