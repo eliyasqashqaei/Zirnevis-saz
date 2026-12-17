@@ -68,7 +68,7 @@ jobs:
           VERSION: '1.2.2'
         run: |
           set -euo pipefail
-          gradle --no-daemon --stacktrace --console=plain assembleRelease \
+          gradle --no-daemon --console=plain assembleRelease \
             -Pandroid.injected.signing.store.file="$PWD/release.keystore" \
             -Pandroid.injected.signing.store.password=farsisub-release \
             -Pandroid.injected.signing.key.alias=farsisub \
@@ -79,7 +79,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tail -c 15000 /tmp/build.log > build-error.txt || true
+          { grep -n '^e: \|^w: .*error\|FAILED\|What went wrong\|Caused by' /tmp/build.log | head -80; echo '--- tail ---'; tail -n 120 /tmp/build.log; } > build-error.txt || true
           git config user.name "ci-bot"
           git config user.email "ci-bot@example.com"
           git checkout -B ci-error
