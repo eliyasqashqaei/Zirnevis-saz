@@ -22,6 +22,7 @@ import com.farsisub.app.R
 import com.farsisub.app.speech.SpeechModel
 import com.farsisub.app.speech.SpeechModelManager
 import com.farsisub.app.speech.SpeechModels
+import com.farsisub.app.translate.FoxletManager
 import com.farsisub.app.translate.OfflineTranslationEngine
 import com.farsisub.app.translate.TranslationManager
 import com.google.android.material.button.MaterialButton
@@ -46,6 +47,8 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
     private lateinit var rbEngineMlkit: android.widget.RadioButton
     private lateinit var rbEngineFoxlet: android.widget.RadioButton
     private lateinit var tvOfflineEngineNote: TextView
+    private lateinit var foxletModelsContainer: LinearLayout
+    private lateinit var tvFoxletSupport: TextView
 
     private var pendingImportModelId: String? = null
 
@@ -86,6 +89,17 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val btnDownload: MaterialButton
     )
 
+    private data class FoxletRow(
+        val root: MaterialCardView,
+        val tvTitle: TextView,
+        val tvDetails: TextView,
+        val tvStatus: TextView,
+        val progress: ProgressBar,
+        val tvProgress: TextView,
+        val btnDownload: MaterialButton,
+        val btnDelete: MaterialButton
+    )
+
     private val speechRows = mutableMapOf<String, SpeechRow>()
     private val speechJobs = mutableMapOf<String, Job>()
     private val speechProgress = mutableMapOf<String, String>()
@@ -95,6 +109,12 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
     private val translationJobs = mutableMapOf<String, Job>()
     private val translationErrors = mutableMapOf<String, String>()
 
+    private val foxletRows = mutableMapOf<String, FoxletRow>()
+    private val foxletJobs = mutableMapOf<String, Job>()
+    private val foxletProgress = mutableMapOf<String, String>()
+    private val foxletErrors = mutableMapOf<String, String>()
+    private val foxletPrepared = mutableMapOf<String, Boolean>()
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         prefs = Prefs(requireContext())
@@ -102,6 +122,8 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         tvSelectedSpeechModel = view.findViewById(R.id.tvSelectedSpeechModel)
         speechContainer = view.findViewById(R.id.speechModelsContainer)
         translationContainer = view.findViewById(R.id.translationModelsContainer)
+        foxletModelsContainer = view.findViewById(R.id.foxletModelsContainer)
+        tvFoxletSupport = view.findViewById(R.id.tvFoxletSupport)
         tvDownloadFolder = view.findViewById(R.id.tvDownloadFolder)
         btnCopyFolderPath = view.findViewById(R.id.btnCopyFolderPath)
         btnScanFolder = view.findViewById(R.id.btnScanFolder)
@@ -117,11 +139,16 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         btnScanFolder.setOnClickListener { scanAppFolder() }
         btnPickFolder.setOnClickListener { runCatching { pickFolderLauncher.launch(null) } }
 
-        rbEngineFoxlet.isEnabled = false
-        rbEngineFoxlet.alpha = 0.4f
+        rbEngineFoxlet.isEnabled = FoxletManager.isSupported()
+        rbEngineFoxlet.alpha = if (FoxletManager.isSupported()) 1f else 0.4f
+        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.FOXLET && FoxletManager.isSupported()) {
+            rbEngineFoxlet.isChecked = true
+        } else {
+            rbEngineMlkit.isChecked = true
+        }
         rgOfflineEngine.setOnCheckedChangeListener { _, checkedId ->
             val engine = if (checkedId == R.id.rbEngineFoxlet) {
-                OfflineTranslationEngine.MLKIT
+                OfflineTranslationEngine.FOXLET
             } else {
                 OfflineTranslationEngine.MLKIT
             }
@@ -132,15 +159,35 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
 
         buildSpeechRows()
         buildTranslationRows()
-        // Foxlet disabled (unstable download path); skip building Foxlet rows.
+        buildFoxletRows()
         updateOfflineEngineViews()
         renderAll()
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (!FoxletManager.isSupported()) return@launch
+            val appContext = requireContext().applicationContext
+            for (language in SpeechModels.languages) {
+                foxletPrepared[language.code] = runCatching {
+                    withContext(Dispatchers.IO) { FoxletManager.isPrepared(appContext, language.code) }
+                }.getOrDefault(false)
+            }
+            if (isAdded) renderAll()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         if (!::prefs.isInitialized) return
-        renderAll()
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (FoxletManager.isSupported()) {
+                val appContext = requireContext().applicationContext
+                for (language in SpeechModels.languages) {
+                    foxletPrepared[language.code] = runCatching {
+                        withContext(Dispatchers.IO) { FoxletManager.isPrepared(appContext, language.code) }
+                    }.getOrDefault(false)
+                }
+            }
+            if (isAdded) renderAll()
+        }
     }
 
     override fun onDestroyView() {
@@ -148,6 +195,11 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         translationJobs.clear()
         speechRows.clear()
         translationRows.clear()
+        foxletJobs.clear()
+        foxletRows.clear()
+        foxletProgress.clear()
+        foxletErrors.clear()
+        foxletPrepared.clear()
         super.onDestroyView()
     }
 
@@ -207,6 +259,192 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
             row.btnDownload.setOnClickListener { downloadTranslationModel(language.code) }
             translationRows[language.code] = row
             translationContainer.addView(root)
+        }
+    }
+
+    private fun buildFoxletRows() {
+        tvFoxletSupport.text = FoxletManager.supportNote()
+        if (!FoxletManager.isSupported()) {
+            val note = view?.findViewById<TextView>(R.id.tvFoxletSupport)
+            note?.text = FoxletManager.supportNote() + " موتور Foxlet روی این گوشی غیرفعال است."
+            return
+        }
+        for (language in SpeechModels.languages) {
+            val root = layoutInflater.inflate(R.layout.item_foxlet_model, foxletModelsContainer, false)
+                as MaterialCardView
+            val row = FoxletRow(
+                root = root,
+                tvTitle = root.findViewById(R.id.tvModelTitle),
+                tvDetails = root.findViewById(R.id.tvModelDetails),
+                tvStatus = root.findViewById(R.id.tvModelStatus),
+                progress = root.findViewById(R.id.pbModelProgress),
+                tvProgress = root.findViewById(R.id.tvModelProgressText),
+                btnDownload = root.findViewById(R.id.btnModelDownload),
+                btnDelete = root.findViewById(R.id.btnModelDelete)
+            )
+            row.tvTitle.text = "Foxlet: ${language.persianName} ← فارسی (Bergamot)"
+            row.tvDetails.text = "مدل ترجمهٔ آفلاین Foxlet/Bergamot برای ${language.persianName} به فارسی. کیفیت بالاتر از ML Kit. حجم حدود ۴۰ مگابایت. نیاز به arm64 و اندروید ۹+."
+            row.btnDownload.setOnClickListener { downloadFoxletModel(language.code) }
+            row.btnDelete.setOnClickListener { deleteFoxletModel(language.code) }
+            foxletRows[language.code] = row
+            foxletModelsContainer.addView(root)
+        }
+    }
+
+    private fun downloadFoxletModel(languageCode: String) {
+        if (foxletJobs[languageCode]?.isActive == true) return
+        foxletErrors.remove(languageCode)
+        foxletProgress.remove(languageCode)
+        val appContext = requireContext().applicationContext
+        val job = viewLifecycleOwner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
+            val result = try {
+                FoxletManager.prepare(appContext, languageCode) { downloaded, total, percent ->
+                    val text = if (percent >= 0 && total > 0) {
+                        val dMb = downloaded / (1024 * 1024)
+                        val tMb = total / (1024 * 1024)
+                        "${persianDigits(percent)}٪ — ${persianDigits(dMb.toInt())} از ${persianDigits(tMb.toInt())} مگابایت"
+                    } else {
+                        "${persianDigits((downloaded / (1024 * 1024)).toInt())} مگابایت"
+                    }
+                    foxletProgress[languageCode] = text
+                    activity?.runOnUiThread {
+                        if (!isAdded) return@runOnUiThread
+                        val row = foxletRows[languageCode] ?: return@runOnUiThread
+                        if (foxletJobs[languageCode] != null) {
+                            row.progress.visibility = View.VISIBLE
+                            row.progress.isIndeterminate = percent < 0
+                            if (percent >= 0) row.progress.progress = percent.coerceIn(0, 100)
+                            row.tvProgress.text = text
+                            row.tvProgress.visibility = View.VISIBLE
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
+            foxletJobs.remove(languageCode)
+            if (!isAdded) return@launch
+            foxletProgress.remove(languageCode)
+            result.onSuccess {
+                foxletPrepared[languageCode] = true
+                renderFoxletRow(languageCode)
+                Toast.makeText(
+                    requireContext(),
+                    "مدل Foxlet برای ${SpeechModels.persianName(languageCode)} آماده است.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }.onFailure { error ->
+                foxletErrors[languageCode] = error.message ?: "آماده‌سازی Foxlet ناموفق بود."
+                renderFoxletRow(languageCode)
+            }
+        }
+        foxletJobs[languageCode] = job
+        renderFoxletRow(languageCode)
+        job.start()
+    }
+
+    private fun deleteFoxletModel(languageCode: String) {
+        val context = context ?: return
+        if (foxletJobs[languageCode]?.isActive == true) return
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    FoxletManager.delete(appContext, languageCode)
+                }
+            } catch (t: Throwable) {
+                foxletErrors[languageCode] = t.message ?: "حذف ناموفق بود."
+            }
+            if (!isAdded) return@launch
+            foxletErrors.remove(languageCode)
+            foxletProgress.remove(languageCode)
+            foxletPrepared[languageCode] = false
+            renderFoxletRow(languageCode)
+            Toast.makeText(requireContext(), "مدل Foxlet حذف شد.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun renderFoxletRow(languageCode: String) {
+        val row = foxletRows[languageCode] ?: return
+        val context = context ?: return
+        val isSupported = FoxletManager.isSupported()
+        val prepared = isSupported && (foxletPrepared[languageCode] == true)
+        val busy = foxletJobs[languageCode]?.isActive == true
+        val progressText = foxletProgress[languageCode]
+        val error = foxletErrors[languageCode]
+        row.tvStatus.text = when {
+            !isSupported -> "روی این گوشی پشتیبانی نمی‌شود (arm64 + اندروید ۹+ لازم است)."
+            busy -> "در حال آماده‌سازی…"
+            error != null -> "خطا: $error"
+            prepared -> "آماده است (Foxlet)"
+            else -> "آماده نیست — برای استفاده از موتور Foxlet باید این مدل را آماده کنید."
+        }
+        row.tvStatus.setTextColor(
+            if (prepared) android.graphics.Color.parseColor("#4CAF50") else android.graphics.Color.GRAY
+        )
+        row.progress.visibility = if (busy && progressText != null) View.VISIBLE else View.GONE
+        row.tvProgress.visibility = if (busy && progressText != null) View.VISIBLE else View.GONE
+        if (busy && progressText != null) row.tvProgress.text = progressText
+        row.btnDelete.visibility = if (prepared && !busy) View.VISIBLE else View.GONE
+        row.btnDownload.isEnabled = !busy && isSupported
+    }
+
+    private fun renderSpeechRow(model: SpeechModel) {
+        val row = speechRows[model.id] ?: return
+        val context = context ?: return
+        val appContext = requireContext().applicationContext
+        val installed = SpeechModelManager.isInstalled(appContext, model)
+        val busy = speechJobs[model.id]?.isActive == true
+        val selected = prefs.speechModelId == model.id
+        val progressText = speechProgress[model.id]
+        val error = speechErrors[model.id]
+        row.tvStatus.text = when {
+            busy && progressText != null -> "در حال دانلود…"
+            error != null -> "خطا: $error"
+            installed -> if (selected) "انتخاب شده" else "آماده است"
+            model.isBundled -> "داخل APK — آماده"
+            else -> "دانلود نشده"
+        }
+        row.progress.visibility = if (busy && progressText != null) View.VISIBLE else View.GONE
+        row.tvProgress.visibility = if (busy && progressText != null) View.VISIBLE else View.GONE
+        if (busy && progressText != null) row.tvProgress.text = progressText
+        row.btnSelect.isEnabled = installed && !busy
+        row.btnDownload.isEnabled = !busy && !(model.isBundled && installed)
+        row.btnDelete.visibility = if (!model.isBundled && installed && !busy) View.VISIBLE else View.GONE
+        row.root.strokeColor = if (selected) android.graphics.Color.parseColor("#E53935") else android.graphics.Color.parseColor("#333333")
+    }
+
+    private fun renderTranslationRow(languageCode: String) {
+        val row = translationRows[languageCode] ?: return
+        val downloaded = prefs.isTranslationModelDownloaded(languageCode)
+        val busy = translationJobs[languageCode]?.isActive == true
+        val error = translationErrors[languageCode]
+        row.tvStatus.text = when {
+            busy -> "در حال دانلود…"
+            error != null -> "خطا: $error"
+            downloaded -> "آماده است (ML Kit)"
+            else -> "دانلود نشده"
+        }
+        row.btnDownload.isEnabled = !busy
+    }
+
+    private fun renderAll() {
+        tvSelectedSpeechModel.text = "مدل صوتی انتخاب‌شده: ${SpeechModels.byId(prefs.speechModelId).title}"
+        for (model in SpeechModels.all) renderSpeechRow(model)
+        for (language in SpeechModels.languages) {
+            renderTranslationRow(language.code)
+            renderFoxletRow(language.code)
+        }
+        updateOfflineEngineViews()
+    }
+
+    private fun updateOfflineEngineViews() {
+        val engine = prefs.offlineTranslationEngine
+        tvOfflineEngineNote.text = when (engine) {
+            OfflineTranslationEngine.MLKIT ->
+                "ML Kit: سبک، روی همهٔ گوشی‌ها، به سرویس‌های Google Play نیاز دارد."
+            OfflineTranslationEngine.FOXLET ->
+                "Foxlet/Bergamot: کیفیت بالاتر، فقط arm64 و اندروید ۹+. " + FoxletManager.supportNote()
         }
     }
 
@@ -438,152 +676,6 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         translationJobs[languageCode] = job
         renderTranslationRow(languageCode)
         job.start()
-    }
-
-    private fun renderTranslationRow(languageCode: String) {
-        val context = context ?: return
-        val row = translationRows[languageCode] ?: return
-        val downloaded = prefs.isTranslationModelDownloaded(languageCode)
-        val downloading = translationJobs[languageCode] != null
-        row.btnDownload.isEnabled = !downloading
-        if (downloading) {
-            row.tvStatus.text = "در حال دانلود مدل ترجمه (ممکن است چند دقیقه طول بکشد)…"
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.warning))
-            row.btnDownload.text = "در حال دانلود…"
-            return
-        }
-        val error = translationErrors[languageCode]
-        if (error != null) {
-            row.tvStatus.text = "خطا: $error"
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.error))
-        } else if (downloaded) {
-            row.tvStatus.text = "وضعیت: آماده — مدل این زبان دانلود شده است."
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.success))
-        } else {
-            row.tvStatus.text = "وضعیت: دانلود نشده — برای ترجمهٔ آفلاین این زبان لازم است."
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.primary))
-        }
-        row.btnDownload.text = if (downloaded) "بررسی / به‌روزرسانی مدل" else "دانلود مدل ترجمه"
-    }
-
-    private fun renderSpeechRow(model: SpeechModel) {
-        val context = context ?: return
-        val row = speechRows[model.id] ?: return
-        val installed = SpeechModelManager.isInstalled(requireContext().applicationContext, model)
-        val selected = prefs.speechModelId == model.id
-        val downloading = speechJobs[model.id] != null
-
-        row.root.strokeWidth = dp(if (selected) 2 else 1)
-        row.root.strokeColor = ContextCompat.getColor(
-            context,
-            if (selected) R.color.accentRed else R.color.stroke
-        )
-
-        if (downloading) {
-            row.tvStatus.text = when {
-                model.isBundled -> "در حال آماده‌سازی مدل از داخل APK…"
-                speechProgress[model.id] != null -> "در حال دانلود/ورود مدل…"
-                else -> "در حال آماده‌سازی…"
-            }
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.warning))
-            row.progress.visibility = View.VISIBLE
-            row.progress.isIndeterminate = model.isBundled
-            speechProgress[model.id]?.let { row.tvProgress.text = it }
-            row.tvProgress.visibility = if (speechProgress[model.id] != null) View.VISIBLE else View.GONE
-            row.btnSelect.isEnabled = false
-            row.btnDownload.isEnabled = false
-            row.btnDelete.isEnabled = false
-            row.btnImport.isEnabled = false
-            return
-        }
-
-        row.progress.visibility = View.GONE
-        row.progress.isIndeterminate = false
-        row.btnImport.isEnabled = true
-        val error = speechErrors[model.id]
-        if (error != null) {
-            row.tvProgress.text = "خطا: $error"
-            row.tvProgress.visibility = View.VISIBLE
-        } else {
-            row.tvProgress.visibility = View.GONE
-        }
-
-        when {
-            installed && selected -> {
-                row.tvStatus.text = "وضعیت: آماده و انتخاب‌شده برای حالت زنده."
-                row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.success))
-            }
-            installed -> {
-                row.tvStatus.text = "وضعیت: آماده (دانلود یا استخراج شده)."
-                row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.success))
-            }
-            model.isBundled -> {
-                row.tvStatus.text = "وضعیت: داخل APK است؛ با اولین شروع یا دکمهٔ «آماده‌سازی» باز می‌شود."
-                row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.primary))
-            }
-            else -> {
-                row.tvStatus.text = "وضعیت: دانلود نشده (${model.sizeLabel}). اگر دانلود قطع شد، لینک را کپی کنید و با ADM دانلود کنید یا «انتخاب فایل» را بزنید."
-                row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.textSecondary))
-            }
-        }
-
-        row.btnSelect.visibility = if (installed) View.VISIBLE else View.GONE
-        row.btnSelect.isEnabled = installed && !selected
-        row.btnSelect.text = if (selected) "انتخاب‌شده" else "انتخاب"
-        row.btnSelect.alpha = if (row.btnSelect.isEnabled) 1f else 0.55f
-
-        if (model.isBundled) {
-            row.btnDownload.visibility = View.VISIBLE
-            row.btnDownload.isEnabled = true
-            row.btnDownload.text = if (installed) "آماده‌سازی دوباره از APK" else "آماده‌سازی از داخل APK"
-            row.btnDelete.visibility = View.GONE
-        } else if (installed) {
-            row.btnDownload.visibility = View.GONE
-            row.btnDelete.visibility = View.VISIBLE
-            row.btnDelete.isEnabled = true
-        } else {
-            row.btnDownload.visibility = View.VISIBLE
-            row.btnDownload.isEnabled = true
-            row.btnDownload.text = "دانلود (${model.sizeLabel})"
-            row.btnDelete.visibility = View.GONE
-        }
-    }
-
-    private fun renderAll() {
-        val context = context ?: return
-        val selected = SpeechModels.byId(prefs.speechModelId)
-        val ready = SpeechModelManager.isInstalled(requireContext().applicationContext, selected)
-        tvSelectedSpeechModel.text = buildString {
-            append("مدل صوتی انتخاب‌شده برای حالت زنده و مستقل:\n")
-            append(selected.title)
-            append("\nزبان: ")
-            append(SpeechModels.persianName(selected.languageCode))
-            append(" — موتور: ")
-            append(selected.engine.title)
-            append(" — وضعیت: ")
-            append(if (ready) "آماده" else "آماده نشده؛ دکمهٔ آماده‌سازی/دانلود یا انتخاب فایل را بزنید")
-            append("\nموتور ترجمهٔ آفلاین: ")
-            append(prefs.offlineTranslationEngine.title)
-        }
-        tvSelectedSpeechModel.setTextColor(
-            ContextCompat.getColor(context, if (ready) R.color.textPrimary else R.color.error)
-        )
-        tvDownloadFolder.text = SpeechModelManager.downloadFolder(requireContext().applicationContext).absolutePath
-        for (model in SpeechModels.all) renderSpeechRow(model)
-        for (language in SpeechModels.languages) renderTranslationRow(language.code)
-    }
-
-    private fun updateOfflineEngineViews() {
-        val engine = prefs.offlineTranslationEngine
-        rgOfflineEngine.check(
-            if (engine == OfflineTranslationEngine.FOXLET) R.id.rbEngineFoxlet else R.id.rbEngineMlkit
-        )
-        tvOfflineEngineNote.text = when (engine) {
-            OfflineTranslationEngine.MLKIT ->
-                "ML Kit روی همهٔ گوشی‌های اندروید ۹+ کار می‌کند و هر زبان حدود ۳۰ مگابایت مدل دارد. برای کیفیت بالاتر در حالت آنلاین، در بخش «موتور» سرویس Gemini را با کلید رایگان aistudio.google.com/apikey انتخاب کنید."
-            OfflineTranslationEngine.FOXLET ->
-                "Foxlet غیرفعال است."
-        }
     }
 
     private fun copyText(label: String, text: String) {
