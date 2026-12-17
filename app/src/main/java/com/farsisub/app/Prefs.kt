@@ -104,7 +104,7 @@ class Prefs(context: Context) {
 
     /** Selected offline translation engine: ML Kit or Mozilla Foxlet (Bergamot). */
     var offlineTranslationEngine: OfflineTranslationEngine
-        get() = OfflineTranslationEngine.fromName(sp.getString(KEY_OFFLINE_ENGINE, OfflineTranslationEngine.MLKIT.name))
+        get() = OfflineTranslationEngine.MLKIT
         set(value) = sp.edit().putString(KEY_OFFLINE_ENGINE, value.name).apply()
 
     /** Currently selected speech model id (see SpeechModels). */
