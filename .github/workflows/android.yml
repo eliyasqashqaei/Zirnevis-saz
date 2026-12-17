@@ -113,7 +113,7 @@ jobs:
           "$BT/apksigner" verify --verbose "$APK" || true
           mkdir -p dist
           cp "$APK" "dist/FarsiSub-v$VERSION.apk"
-          (cd dist && sha256sum "FarsiSub-v$VERSION.apk" > "dist/FarsiSub-v$VERSION.apk.sha256")
+          (cd dist && sha256sum "FarsiSub-v$VERSION.apk" > "FarsiSub-v$VERSION.apk.sha256")
           ls -lh "dist/FarsiSub-v$VERSION.apk"
           cat "dist/FarsiSub-v$VERSION.apk.sha256"
 
