@@ -2,6 +2,7 @@ package com.farsisub.app.translate
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import com.farsisub.app.speech.SpeechModels
 import io.github.yinvoker.foxlet.Foxlet
 import io.github.yinvoker.foxlet.InstalledModel
@@ -25,6 +26,7 @@ object FoxletManager {
 
     private val clientMutex = Mutex()
     private var client: Foxlet? = null
+    private const val TAG = "FoxletManager"
 
     fun isSupported(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
@@ -67,6 +69,7 @@ object FoxletManager {
                 }
             }
         } catch (t: Throwable) {
+            Log.w(TAG, "isPrepared failed for $languageCode", t)
             false
         }
     }
@@ -105,6 +108,7 @@ object FoxletManager {
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
+            Log.w(TAG, "prepare failed for $languageCode", t)
             Result.failure(
                 IllegalStateException("آماده‌سازی مدل Foxlet برای ${SpeechModels.persianName(languageCode)} ناموفق بود: ${t.message ?: "خطای نامشخص"}")
             )
@@ -157,6 +161,7 @@ object FoxletManager {
         } catch (te: TranslationException) {
             Result.failure(te)
         } catch (t: Throwable) {
+            Log.w(TAG, "translate failed for $languageCode", t)
             Result.failure(
                 TranslationException(
                     TranslationErrorKind.MODEL,
@@ -179,6 +184,7 @@ object FoxletManager {
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
+            Log.w(TAG, "delete failed for $languageCode", t)
             Result.failure(IllegalStateException(t.message ?: "حذف مدل Foxlet ناموفق بود."))
         }
     }
