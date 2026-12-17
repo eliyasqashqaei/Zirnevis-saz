@@ -22,7 +22,6 @@ import com.farsisub.app.R
 import com.farsisub.app.speech.SpeechModel
 import com.farsisub.app.speech.SpeechModelManager
 import com.farsisub.app.speech.SpeechModels
-import com.farsisub.app.translate.FoxletManager
 import com.farsisub.app.translate.OfflineTranslationEngine
 import com.farsisub.app.translate.TranslationManager
 import com.google.android.material.button.MaterialButton
@@ -47,8 +46,6 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
     private lateinit var rbEngineMlkit: android.widget.RadioButton
     private lateinit var rbEngineFoxlet: android.widget.RadioButton
     private lateinit var tvOfflineEngineNote: TextView
-    private lateinit var tvFoxletSupport: TextView
-    private lateinit var foxletContainer: LinearLayout
 
     private var pendingImportModelId: String? = null
 
@@ -89,17 +86,6 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val btnDownload: MaterialButton
     )
 
-    private data class FoxletRow(
-        val root: MaterialCardView,
-        val tvTitle: TextView,
-        val tvDetails: TextView,
-        val tvStatus: TextView,
-        val progress: ProgressBar,
-        val tvProgress: TextView,
-        val btnDownload: MaterialButton,
-        val btnDelete: MaterialButton
-    )
-
     private val speechRows = mutableMapOf<String, SpeechRow>()
     private val speechJobs = mutableMapOf<String, Job>()
     private val speechProgress = mutableMapOf<String, String>()
@@ -108,12 +94,6 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
     private val translationRows = mutableMapOf<String, TranslationRow>()
     private val translationJobs = mutableMapOf<String, Job>()
     private val translationErrors = mutableMapOf<String, String>()
-
-    private val foxletRows = mutableMapOf<String, FoxletRow>()
-    private val foxletJobs = mutableMapOf<String, Job>()
-    private val foxletProgress = mutableMapOf<String, String>()
-    private val foxletErrors = mutableMapOf<String, String>()
-    private val foxletPrepared = mutableMapOf<String, Boolean>()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -130,8 +110,6 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         rbEngineMlkit = view.findViewById(R.id.rbEngineMlkit)
         rbEngineFoxlet = view.findViewById(R.id.rbEngineFoxlet)
         tvOfflineEngineNote = view.findViewById(R.id.tvOfflineEngineNote)
-        tvFoxletSupport = view.findViewById(R.id.tvFoxletSupport)
-        foxletContainer = view.findViewById(R.id.foxletModelsContainer)
 
         val folder = SpeechModelManager.downloadFolder(requireContext().applicationContext)
         tvDownloadFolder.text = folder.absolutePath
@@ -139,13 +117,11 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         btnScanFolder.setOnClickListener { scanAppFolder() }
         btnPickFolder.setOnClickListener { runCatching { pickFolderLauncher.launch(null) } }
 
-        // Foxlet engine disabled: its download path crashes on some devices.
         rbEngineFoxlet.isEnabled = false
         rbEngineFoxlet.alpha = 0.4f
-        foxletContainer.visibility = View.GONE
         rgOfflineEngine.setOnCheckedChangeListener { _, checkedId ->
             val engine = if (checkedId == R.id.rbEngineFoxlet) {
-                OfflineTranslationEngine.FOXLET
+                OfflineTranslationEngine.MLKIT
             } else {
                 OfflineTranslationEngine.MLKIT
             }
@@ -170,10 +146,8 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
     override fun onDestroyView() {
         speechJobs.clear()
         translationJobs.clear()
-        foxletJobs.clear()
         speechRows.clear()
         translationRows.clear()
-        foxletRows.clear()
         super.onDestroyView()
     }
 
@@ -236,42 +210,260 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         }
     }
 
-    private fun updateOfflineEngineViews() {
-        val engine = prefs.offlineTranslationEngine
-        rgOfflineEngine.check(
-            if (engine == OfflineTranslationEngine.FOXLET) R.id.rbEngineFoxlet else R.id.rbEngineMlkit
-        )
-        tvOfflineEngineNote.text = when (engine) {
-            OfflineTranslationEngine.MLKIT ->
-                "ML Kit روی همهٔ گوشی‌های اندروید ۹+ کار می‌کند و هر زبان حدود ۳۰ مگابایت مدل دارد. برای کیفیت بالاتر در حالت آنلاین، در بخش «موتور» سرویس Gemini را با کلید رایگان aistudio.google.com/apikey انتخاب کنید."
-            OfflineTranslationEngine.FOXLET ->
-                "Foxlet از مدل‌های موزیلای فایرفاکس استفاده می‌کند و کیفیت ترجمهٔ بالاتری دارد. ${FoxletManager.supportNote()} ${FoxletManager.modelDirectoryNote()}"
+    private fun selectSpeechModel(model: SpeechModel) {
+        val context = context ?: return
+        if (!SpeechModelManager.isInstalled(requireContext().applicationContext, model)) {
+            Toast.makeText(context, "اول این مدل را دانلود یا آماده کنید.", Toast.LENGTH_SHORT).show()
+            return
         }
-        tvFoxletSupport.text = "این موتور جایگزین ML Kit است. ${FoxletManager.supportNote()} مدل‌ها را از همین بخش آماده کنید؛ Foxlet دانلود را با ادامهٔ خودکار انجام می‌دهد."
+        prefs.speechModelId = model.id
+        renderAll()
+        Toast.makeText(
+            context,
+            "مدل «${model.title}» برای حالت زنده انتخاب شد.",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
-    private fun renderAll() {
+    private fun downloadSpeechModel(model: SpeechModel) {
         val context = context ?: return
-        val selected = SpeechModels.byId(prefs.speechModelId)
-        val ready = SpeechModelManager.isInstalled(requireContext().applicationContext, selected)
-        tvSelectedSpeechModel.text = buildString {
-            append("مدل صوتی انتخاب‌شده برای حالت زنده و مستقل:\n")
-            append(selected.title)
-            append("\nزبان: ")
-            append(SpeechModels.persianName(selected.languageCode))
-            append(" — موتور: ")
-            append(selected.engine.title)
-            append(" — وضعیت: ")
-            append(if (ready) "آماده" else "آماده نشده؛ دکمهٔ آماده‌سازی/دانلود یا انتخاب فایل را بزنید")
-            append("\nموتور ترجمهٔ آفلاین: ")
-            append(prefs.offlineTranslationEngine.title)
+        if (speechJobs[model.id]?.isActive == true) return
+        val appContext = requireContext().applicationContext
+        if (model.isBundled && SpeechModelManager.isInstalled(appContext, model)) {
+            Toast.makeText(context, "مدل کوچک انگلیسی آماده است.", Toast.LENGTH_SHORT).show()
+            return
         }
-        tvSelectedSpeechModel.setTextColor(
-            ContextCompat.getColor(context, if (ready) R.color.textPrimary else R.color.error)
-        )
-        tvDownloadFolder.text = SpeechModelManager.downloadFolder(requireContext().applicationContext).absolutePath
-        for (model in SpeechModels.all) renderSpeechRow(model)
-        for (language in SpeechModels.languages) renderTranslationRow(language.code)
+        speechErrors.remove(model.id)
+        speechProgress.remove(model.id)
+        val job = viewLifecycleOwner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
+            val result = try {
+                if (model.isBundled) {
+                    withContext(Dispatchers.IO) {
+                        SpeechModelManager.ensureInstalled(appContext, model.id)
+                    }
+                    Result.success(Unit)
+                } else {
+                    SpeechModelManager.downloadModel(appContext, model) { downloaded, total, percent ->
+                        val text = if (percent >= 0 && total > 0) {
+                            val dMb = downloaded / (1024 * 1024)
+                            val tMb = total / (1024 * 1024)
+                            "${persianDigits(percent)}٪ — ${persianDigits(dMb.toInt())} از ${persianDigits(tMb.toInt())} مگابایت"
+                        } else {
+                            "${persianDigits((downloaded / (1024 * 1024)).toInt())} مگابایت دانلود شد"
+                        }
+                        speechProgress[model.id] = text
+                        activity?.runOnUiThread {
+                            if (!isAdded) return@runOnUiThread
+                            val row = speechRows[model.id] ?: return@runOnUiThread
+                            if (speechJobs[model.id] != null) {
+                                row.progress.visibility = View.VISIBLE
+                                row.progress.isIndeterminate = percent < 0
+                                if (percent >= 0) row.progress.progress = percent.coerceIn(0, 100)
+                                row.tvProgress.text = text
+                                row.tvProgress.visibility = View.VISIBLE
+                            }
+                        }
+                    }
+                    Result.success(Unit)
+                }
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
+            speechJobs.remove(model.id)
+            if (!isAdded) return@launch
+            result.onSuccess {
+                speechProgress.remove(model.id)
+                renderAll()
+                Toast.makeText(
+                    requireContext(),
+                    "مدل صوتی آماده است. اگر می‌خواهید در حالت زنده استفاده شود، «انتخاب» را بزنید.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }.onFailure { error ->
+                speechProgress.remove(model.id)
+                speechErrors[model.id] = error.message ?: "دانلود مدل ناموفق بود."
+                renderAll()
+            }
+        }
+        speechJobs[model.id] = job
+        renderSpeechRow(model)
+        job.start()
+    }
+
+    private fun importSpeechModelFromUri(model: SpeechModel, uri: Uri) {
+        val context = context ?: return
+        if (speechJobs[model.id]?.isActive == true) return
+        speechErrors.remove(model.id)
+        speechProgress.remove(model.id)
+        val appContext = requireContext().applicationContext
+        val job = viewLifecycleOwner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    SpeechModelManager.importFromUri(appContext, model, uri)
+                }
+                Result.success(Unit)
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
+            speechJobs.remove(model.id)
+            speechProgress.remove(model.id)
+            if (!isAdded) return@launch
+            result.onSuccess {
+                renderAll()
+                Toast.makeText(
+                    requireContext(),
+                    "فایل مدل «${model.title}» با موفقیت وارد شد.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }.onFailure { error ->
+                speechErrors[model.id] = error.message ?: "ورود فایل ناموفق بود."
+                renderAll()
+            }
+        }
+        speechJobs[model.id] = job
+        renderSpeechRow(model)
+        job.start()
+    }
+
+    private fun scanAppFolder() {
+        val context = context ?: return
+        val folder = SpeechModelManager.downloadFolder(requireContext().applicationContext)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val outcomes = SpeechModelManager.scanFolder(context.applicationContext, folder)
+            if (!isAdded) return@launch
+            var ok = 0
+            var failed = 0
+            for (outcome in outcomes) {
+                if (outcome.error == null) {
+                    ok++
+                } else {
+                    failed++
+                    speechErrors[outcome.model.id] = outcome.error ?: "ورود ناموفق"
+                }
+            }
+            renderAll()
+            val message = when {
+                outcomes.isEmpty() -> "فایلی برای مدل‌های شناخته‌شده در این پوشه پیدا نشد. نام فایل باید مثل لینک دانلود باشد (مثلاً ${SpeechModels.byId("sherpa-en-kroko").archiveFileName})."
+                failed == 0 -> "${persianDigits(ok)} مدل با موفقیت وارد شد."
+                else -> "${persianDigits(ok)} مدل وارد شد و ${persianDigits(failed)} مدل خطا داد."
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun scanTree(uri: Uri) {
+        val context = context ?: return
+        runCatching {
+            requireContext().contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val root = DocumentFile.fromTreeUri(requireContext(), uri)
+            if (root == null) {
+                Toast.makeText(context, "خواندن پوشه ممکن نشد.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            var ok = 0
+            var failed = 0
+            var found = 0
+            val appContext = requireContext().applicationContext
+            for (doc in root.listFiles()) {
+                if (!doc.isFile) continue
+                val name = doc.name ?: continue
+                val model = SpeechModelManager.matchModelForFile(name) ?: continue
+                found++
+                if (SpeechModelManager.isInstalled(appContext, model)) continue
+                try {
+                    withContext(Dispatchers.IO) {
+                        SpeechModelManager.importFromUri(appContext, model, doc.uri)
+                    }
+                    ok++
+                } catch (t: Throwable) {
+                    failed++
+                    speechErrors[model.id] = t.message ?: "ورود ناموفق"
+                }
+            }
+            if (!isAdded) return@launch
+            renderAll()
+            val message = when {
+                found == 0 -> "در این پوشه فایل ZIP یا TAR.BZ2 مربوط به مدل‌های شناخته‌شده پیدا نشد."
+                failed == 0 -> "${persianDigits(ok)} مدل از پوشه وارد شد."
+                else -> "${persianDigits(ok)} مدل وارد شد و ${persianDigits(failed)} مدل خطا داد."
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun deleteSpeechModel(model: SpeechModel) {
+        val context = context ?: return
+        if (model.isBundled) return
+        if (speechJobs[model.id]?.isActive == true) return
+        SpeechModelManager.delete(requireContext().applicationContext, model)
+        speechErrors.remove(model.id)
+        speechProgress.remove(model.id)
+        if (prefs.speechModelId == model.id) {
+            prefs.speechModelId = SpeechModels.DEFAULT_ID
+        }
+        renderAll()
+        Toast.makeText(context, "مدل حذف شد.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun downloadTranslationModel(languageCode: String) {
+        if (translationJobs[languageCode]?.isActive == true) return
+        translationErrors.remove(languageCode)
+        val appContext = requireContext().applicationContext
+        val job = viewLifecycleOwner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
+            val manager = TranslationManager(appContext)
+            val result = try {
+                manager.downloadOfflineModel(languageCode)
+            } finally {
+                manager.close()
+            }
+            translationJobs.remove(languageCode)
+            if (!isAdded) return@launch
+            result.onSuccess {
+                renderTranslationRow(languageCode)
+                Toast.makeText(
+                    requireContext(),
+                    "مدل ترجمهٔ آفلاین ${SpeechModels.persianName(languageCode)} آماده است.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }.onFailure { error ->
+                translationErrors[languageCode] = error.message ?: "دانلود ناموفق بود."
+                renderTranslationRow(languageCode)
+            }
+        }
+        translationJobs[languageCode] = job
+        renderTranslationRow(languageCode)
+        job.start()
+    }
+
+    private fun renderTranslationRow(languageCode: String) {
+        val context = context ?: return
+        val row = translationRows[languageCode] ?: return
+        val downloaded = prefs.isTranslationModelDownloaded(languageCode)
+        val downloading = translationJobs[languageCode] != null
+        row.btnDownload.isEnabled = !downloading
+        if (downloading) {
+            row.tvStatus.text = "در حال دانلود مدل ترجمه (ممکن است چند دقیقه طول بکشد)…"
+            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.warning))
+            row.btnDownload.text = "در حال دانلود…"
+            return
+        }
+        val error = translationErrors[languageCode]
+        if (error != null) {
+            row.tvStatus.text = "خطا: $error"
+            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.error))
+        } else if (downloaded) {
+            row.tvStatus.text = "وضعیت: آماده — مدل این زبان دانلود شده است."
+            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.success))
+        } else {
+            row.tvStatus.text = "وضعیت: دانلود نشده — برای ترجمهٔ آفلاین این زبان لازم است."
+            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.primary))
+        }
+        row.btnDownload.text = if (downloaded) "بررسی / به‌روزرسانی مدل" else "دانلود مدل ترجمه"
     }
 
     private fun renderSpeechRow(model: SpeechModel) {
@@ -357,60 +549,41 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         }
     }
 
-    private fun renderTranslationRow(languageCode: String) {
+    private fun renderAll() {
         val context = context ?: return
-        val row = translationRows[languageCode] ?: return
-        val downloaded = prefs.isTranslationModelDownloaded(languageCode)
-        val downloading = translationJobs[languageCode] != null
-        row.btnDownload.isEnabled = !downloading
-        if (downloading) {
-            row.tvStatus.text = "در حال دانلود مدل ترجمه (ممکن است چند دقیقه طول بکشد)…"
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.warning))
-            row.btnDownload.text = "در حال دانلود…"
-            return
+        val selected = SpeechModels.byId(prefs.speechModelId)
+        val ready = SpeechModelManager.isInstalled(requireContext().applicationContext, selected)
+        tvSelectedSpeechModel.text = buildString {
+            append("مدل صوتی انتخاب‌شده برای حالت زنده و مستقل:\n")
+            append(selected.title)
+            append("\nزبان: ")
+            append(SpeechModels.persianName(selected.languageCode))
+            append(" — موتور: ")
+            append(selected.engine.title)
+            append(" — وضعیت: ")
+            append(if (ready) "آماده" else "آماده نشده؛ دکمهٔ آماده‌سازی/دانلود یا انتخاب فایل را بزنید")
+            append("\nموتور ترجمهٔ آفلاین: ")
+            append(prefs.offlineTranslationEngine.title)
         }
-        val error = translationErrors[languageCode]
-        if (error != null) {
-            row.tvStatus.text = "خطا: $error"
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.error))
-        } else if (downloaded) {
-            row.tvStatus.text = "وضعیت: آماده — مدل این زبان دانلود شده است."
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.success))
-        } else {
-            row.tvStatus.text = "وضعیت: دانلود نشده — برای ترجمهٔ آفلاین این زبان لازم است."
-            row.tvStatus.setTextColor(ContextCompat.getColor(context, R.color.primary))
-        }
-        row.btnDownload.text = if (downloaded) "بررسی / به‌روزرسانی مدل" else "دانلود مدل ترجمه"
+        tvSelectedSpeechModel.setTextColor(
+            ContextCompat.getColor(context, if (ready) R.color.textPrimary else R.color.error)
+        )
+        tvDownloadFolder.text = SpeechModelManager.downloadFolder(requireContext().applicationContext).absolutePath
+        for (model in SpeechModels.all) renderSpeechRow(model)
+        for (language in SpeechModels.languages) renderTranslationRow(language.code)
     }
 
-    private fun downloadTranslationModel(languageCode: String) {
-        if (translationJobs[languageCode]?.isActive == true) return
-        translationErrors.remove(languageCode)
-        val appContext = requireContext().applicationContext
-        val job = viewLifecycleOwner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
-            val manager = TranslationManager(appContext)
-            val result = try {
-                manager.downloadOfflineModel(languageCode)
-            } finally {
-                manager.close()
-            }
-            translationJobs.remove(languageCode)
-            if (!isAdded) return@launch
-            result.onSuccess {
-                renderTranslationRow(languageCode)
-                Toast.makeText(
-                    requireContext(),
-                    "مدل ترجمهٔ آفلاین ${SpeechModels.persianName(languageCode)} آماده است.",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }.onFailure { error ->
-                translationErrors[languageCode] = error.message ?: "دانلود ناموفق بود."
-                renderTranslationRow(languageCode)
-            }
+    private fun updateOfflineEngineViews() {
+        val engine = prefs.offlineTranslationEngine
+        rgOfflineEngine.check(
+            if (engine == OfflineTranslationEngine.FOXLET) R.id.rbEngineFoxlet else R.id.rbEngineMlkit
+        )
+        tvOfflineEngineNote.text = when (engine) {
+            OfflineTranslationEngine.MLKIT ->
+                "ML Kit روی همهٔ گوشی‌های اندروید ۹+ کار می‌کند و هر زبان حدود ۳۰ مگابایت مدل دارد. برای کیفیت بالاتر در حالت آنلاین، در بخش «موتور» سرویس Gemini را با کلید رایگان aistudio.google.com/apikey انتخاب کنید."
+            OfflineTranslationEngine.FOXLET ->
+                "Foxlet غیرفعال است."
         }
-        translationJobs[languageCode] = job
-        renderTranslationRow(languageCode)
-        job.start()
     }
 
     private fun copyText(label: String, text: String) {
