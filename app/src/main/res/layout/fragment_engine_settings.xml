@@ -37,7 +37,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="16dp"
+            android:background="@drawable/bg_card_gradient">
 
                 <TextView
                     android:layout_width="match_parent"
@@ -82,7 +83,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="16dp"
+            android:background="@drawable/bg_card_gradient">
 
                 <TextView
                     android:layout_width="match_parent"
@@ -325,7 +327,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="16dp"
+            android:background="@drawable/bg_card_gradient">
 
                 <TextView
                     android:layout_width="match_parent"

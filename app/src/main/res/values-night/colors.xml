@@ -1,23 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#90CAF9</color>
-    <color name="primaryDark">#64B5F6</color>
-    <color name="primaryContainer">#1E3A5F</color>
-    <color name="onPrimary">#0D1B2A</color>
+    <color name="primary">#6AA9FF</color>
+    <color name="primaryDark">#4C8DFF</color>
+    <color name="primaryContainer">#152C55</color>
+    <color name="onPrimary">#061021</color>
 
-    <color name="background">#0F1419</color>
-    <color name="surface">#1A2028</color>
-    <color name="surfaceVariant">#242C36</color>
-    <color name="textPrimary">#E8ECF2</color>
-    <color name="textSecondary">#A9B2BF</color>
-    <color name="stroke">#2E3742</color>
+    <color name="accentRed">#FF5C7A</color>
+    <color name="inputBg">#12233F</color>
+    <color name="cardGradStart">#10294F</color>
+    <color name="cardGradMid">#1A2149</color>
+    <color name="cardGradEnd">#451A31</color>
 
-    <color name="success">#66BB6A</color>
-    <color name="successBg">#1B3A24</color>
-    <color name="warning">#FFB74D</color>
-    <color name="warningBg">#3A2E18</color>
-    <color name="error">#EF5350</color>
-    <color name="errorBg">#3A1F1F</color>
+    <color name="background">#070D1A</color>
+    <color name="surface">#0F1F3D</color>
+    <color name="surfaceVariant">#152D57</color>
+    <color name="textPrimary">#EDF3FF</color>
+    <color name="textSecondary">#A8BBDB</color>
+    <color name="stroke">#2D4F86</color>
+
+    <color name="success">#67D391</color>
+    <color name="successBg">#12321F</color>
+    <color name="warning">#FFB65C</color>
+    <color name="warningBg">#3A2A14</color>
+    <color name="error">#FF6B81</color>
+    <color name="errorBg">#3A1822</color>
 
     <color name="ic_launcher_bg">#0D47A1</color>
 </resources>

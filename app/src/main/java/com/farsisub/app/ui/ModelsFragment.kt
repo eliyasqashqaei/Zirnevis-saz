@@ -310,12 +310,12 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val row = speechRows[model.id] ?: return
         val installed = SpeechModelManager.isInstalled(requireContext().applicationContext, model)
         val selected = prefs.speechModelId == model.id
-        val downloading = speechJobs[model.id]?.isActive == true
+        val downloading = speechJobs[model.id] != null
 
         row.root.strokeWidth = dp(if (selected) 2 else 1)
         row.root.strokeColor = ContextCompat.getColor(
             context,
-            if (selected) R.color.primary else R.color.stroke
+            if (selected) R.color.accentRed else R.color.stroke
         )
 
         if (downloading) {
@@ -392,7 +392,7 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val context = context ?: return
         val row = translationRows[languageCode] ?: return
         val downloaded = prefs.isTranslationModelDownloaded(languageCode)
-        val downloading = translationJobs[languageCode]?.isActive == true
+        val downloading = translationJobs[languageCode] != null
         row.btnDownload.isEnabled = !downloading
         if (downloading) {
             row.tvStatus.text = "در حال دانلود مدل ترجمه (ممکن است چند دقیقه طول بکشد)…"
@@ -418,7 +418,7 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val context = context ?: return
         val row = foxletRows[languageCode] ?: return
         val supported = FoxletManager.isSupported()
-        val downloading = foxletJobs[languageCode]?.isActive == true
+        val downloading = foxletJobs[languageCode] != null
         val prepared = foxletPrepared[languageCode]
 
         if (downloading) {
@@ -511,7 +511,7 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
                 activity?.runOnUiThread {
                     if (!isAdded) return@runOnUiThread
                     val row = foxletRows[languageCode] ?: return@runOnUiThread
-                    if (foxletJobs[languageCode]?.isActive == true) {
+                    if (foxletJobs[languageCode] != null) {
                         row.progress.visibility = View.VISIBLE
                         row.progress.isIndeterminate = percent < 0
                         if (percent >= 0) row.progress.progress = percent.coerceIn(0, 100)
@@ -602,7 +602,8 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
                         activity?.runOnUiThread {
                             if (!isAdded) return@runOnUiThread
                             val row = speechRows[model.id] ?: return@runOnUiThread
-                            if (speechJobs[model.id]?.isActive == true) {
+                            if (speechJobs[model.id] != null) {
+                                row.progress.visibility = View.VISIBLE
                                 row.progress.isIndeterminate = percent < 0
                                 if (percent >= 0) row.progress.progress = percent.coerceIn(0, 100)
                                 row.tvProgress.text = text

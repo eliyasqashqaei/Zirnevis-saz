@@ -5,6 +5,12 @@
     <color name="primaryContainer">#DCEBFF</color>
     <color name="onPrimary">#FFFFFF</color>
 
+    <color name="accentRed">#D32F4B</color>
+    <color name="inputBg">#F2F5FB</color>
+    <color name="cardGradStart">#EAF2FF</color>
+    <color name="cardGradMid">#F4F0FF</color>
+    <color name="cardGradEnd">#FFEDF1</color>
+
     <color name="background">#F4F6FB</color>
     <color name="surface">#FFFFFF</color>
     <color name="surfaceVariant">#EEF2F8</color>

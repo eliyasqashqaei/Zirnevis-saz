@@ -18,6 +18,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomNav: BottomNavigationView
     private lateinit var guideContainer: View
     private lateinit var btnOpenGuide: MaterialButton
+    private lateinit var btnThemeToggle: MaterialButton
     private var guideOpen = false
 
     private val guideBackCallback = object : OnBackPressedCallback(false) {
@@ -33,7 +34,16 @@ class MainActivity : AppCompatActivity() {
         bottomNav = findViewById(R.id.bottomNav)
         guideContainer = findViewById(R.id.guideContainer)
         btnOpenGuide = findViewById(R.id.btnOpenGuide)
+        btnThemeToggle = findViewById(R.id.btnThemeToggle)
         onBackPressedDispatcher.addCallback(this, guideBackCallback)
+
+        updateThemeButton()
+        btnThemeToggle.setOnClickListener {
+            val prefs = Prefs(this)
+            prefs.darkTheme = !prefs.darkTheme
+            FarsiSubApp.applyTheme(this)
+            recreate()
+        }
 
         btnOpenGuide.setOnClickListener {
             if (guideOpen) closeGuide() else openGuide()
@@ -60,6 +70,16 @@ class MainActivity : AppCompatActivity() {
                 .replace(R.id.fragmentContainer, HomeFragment())
                 .commit()
         }
+    }
+
+    /** The top-bar button shows the theme the user will switch to. */
+    private fun updateThemeButton() {
+        btnThemeToggle.text = if (Prefs(this).darkTheme) "تم روشن" else "تم تاریک"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::btnThemeToggle.isInitialized) updateThemeButton()
     }
 
     /** Lets a fragment (for example the video screen) open another bottom-navigation tab. */

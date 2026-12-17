@@ -11,8 +11,8 @@ android {
         applicationId 'com.farsisub.app'
         minSdk 28
         targetSdk 34
-        versionCode 3
-        versionName '1.2.0'
+        versionCode 4
+        versionName '1.2.1'
 
         // Vosk ships native libraries for ARM and x86_64.
         ndk {
@@ -87,7 +87,7 @@ dependencies {
     implementation 'androidx.activity:activity-ktx:1.9.2'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.5'
     implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.8.5'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 
     // Real, streaming, offline speech recognition. Vosk is bundled in the APK.
     implementation 'com.alphacephei:vosk-android:0.3.47@aar'
