@@ -102,10 +102,26 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_LIBRE_API_KEY, "") ?: ""
         set(value) = sp.edit().putString(KEY_LIBRE_API_KEY, value.trim()).apply()
 
-    /** Selected offline translation engine: ML Kit or Mozilla Foxlet (Bergamot). */
+    /** Selected offline translation engine: ML Kit or ONNX (M2M100). */
     var offlineTranslationEngine: OfflineTranslationEngine
         get() = OfflineTranslationEngine.fromName(sp.getString(KEY_OFFLINE_ENGINE, OfflineTranslationEngine.MLKIT.name))
         set(value) = sp.edit().putString(KEY_OFFLINE_ENGINE, value.name).apply()
+
+    /** True after the shared ONNX translation model files finished downloading. */
+    var onnxModelDownloaded: Boolean
+        get() = sp.getBoolean(KEY_ONNX_DOWNLOADED, false)
+        set(value) = sp.edit().putBoolean(KEY_ONNX_DOWNLOADED, value).apply()
+
+    /** Direct folder path for a speech model placed by the user (outside private storage). */
+    fun speechModelPath(modelId: String): String? =
+        sp.getString(KEY_SPEECH_MODEL_PATH_PREFIX + modelId, null)
+
+    fun setSpeechModelPath(modelId: String, path: String?) {
+        val key = KEY_SPEECH_MODEL_PATH_PREFIX + modelId
+        val editor = sp.edit()
+        if (path.isNullOrBlank()) editor.remove(key) else editor.putString(key, path)
+        editor.apply()
+    }
 
     /** Currently selected speech model id (see SpeechModels). */
     var speechModelId: String
@@ -135,11 +151,16 @@ class Prefs(context: Context) {
             else sp.edit().putBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, false).apply()
         }
 
-    fun isTranslationModelDownloaded(languageCode: String): Boolean {
+    fun isMlkitModelDownloaded(languageCode: String): Boolean {
         val saved = sp.getStringSet(KEY_TRANSLATION_MODELS, emptySet()) ?: emptySet()
         if (languageCode in saved) return true
         return languageCode == "en" && sp.getBoolean(KEY_OFFLINE_MODEL_DOWNLOADED, false)
     }
+
+    /** True when the offline model needed by the selected offline engine is ready. */
+    fun isTranslationModelDownloaded(languageCode: String): Boolean =
+        if (offlineTranslationEngine == OfflineTranslationEngine.ONNX) onnxModelDownloaded
+        else isMlkitModelDownloaded(languageCode)
 
     fun markTranslationModelDownloaded(languageCode: String) {
         val saved = HashSet(sp.getStringSet(KEY_TRANSLATION_MODELS, emptySet()) ?: emptySet())
@@ -205,6 +226,8 @@ class Prefs(context: Context) {
         private const val KEY_SHOW_ENGLISH = "show_english"
         private const val KEY_DARK_THEME = "dark_theme"
         private const val KEY_OFFLINE_ENGINE = "offline_translation_engine"
+        private const val KEY_ONNX_DOWNLOADED = "onnx_model_downloaded"
+        private const val KEY_SPEECH_MODEL_PATH_PREFIX = "speech_model_path_"
         private const val KEY_LIVE_PARTIAL = "live_partial_translation"
         private const val KEY_WINDOW_WIDTH = "window_width_dp"
         private const val KEY_WINDOW_HEIGHT = "window_height_dp"
