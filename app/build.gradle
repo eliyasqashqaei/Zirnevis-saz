@@ -51,7 +51,8 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            pickFirsts += ['**/libc++_shared.so']
+            // sherpa-onnx also bundles libonnxruntime.so (same 1.27 branch); keep one copy.
+            pickFirsts += ['**/libc++_shared.so', '**/libonnxruntime.so']
         }
         resources {
             excludes += [
@@ -97,7 +98,8 @@ dependencies {
     implementation 'com.google.mlkit:translate:17.0.3'
 
     // Second offline translation engine: M2M100 418M on ONNX Runtime (model downloaded once).
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
+    // Must match the ONNX Runtime native library bundled with sherpa-onnx (1.27.x).
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'
 
     // Needed to extract Sherpa tar.bz2 model archives on the phone (bundled jars avoid
     // Maven Central rate limits during CI builds).
