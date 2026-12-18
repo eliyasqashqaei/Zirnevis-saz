@@ -105,7 +105,7 @@
                         android:id="@+id/rbOffline"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="آفلاین — ML Kit یا Mozilla Foxlet روی گوشی (انتخاب موتور و دانلود مدل در بخش «مدل‌ها»)" />
+                        android:text="آفلاین — ML Kit یا ONNX M2M100 روی گوشی (انتخاب موتور و دانلود مدل در بخش «مدل‌ها»)" />
 
                     <RadioButton
                         android:id="@+id/rbOnline"
