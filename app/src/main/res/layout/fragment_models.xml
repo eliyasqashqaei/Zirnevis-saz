@@ -83,7 +83,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="اگر دانلود داخل برنامه قطع شد، لینک مستقیم هر مدل را از کارت همان مدل کپی کنید و با ADM یا مرورگر دانلود کنید. فایل ZIP یا TAR.BZ2 را در پوشهٔ زیر بگذارید یا با دکمهٔ انتخاب فایل به همان مدل بدهید. نام فایل را تغییر ندهید."
+android:text="اگر دانلود داخل برنامه قطع شد، لینک مستقیم هر مدل را از کارت همان مدل کپی کنید و با ADM یا مرورگر دانلود کنید. سپس یکی از دو روش را انتخاب کنید: ۱) در کارت همان مدل دکمهٔ «انتخاب پوشه» را بزنید تا پوشهٔ مدل (یا فایل ZIP/TAR.BZ2) از حافظه به برنامه منتقل شود. ۲) پوشهٔ بازشدهٔ مدل را خودتان داخل پوشهٔ اصلی برنامه (مسیر زیر) بگذارید و دکمهٔ «خواندن از پوشهٔ اصلی» را بزنید تا برنامه مستقیم از همان پوشه بخواند و فضای اضافه اشغال نشود. نام پوشه یا فایل را تغییر ندهید."
                     android:textColor="@color/textSecondary"
                     android:textSize="12sp" />
 
@@ -115,7 +115,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="خواندن فایل‌ها از این پوشه"
+                    android:text="خواندن از پوشهٔ اصلی برنامه (بدون کپی)"
                     app:cornerRadius="10dp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -124,7 +124,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="انتخاب پوشه از حافظه (مثلاً Downloads)"
+                    android:text="انتخاب پوشه از حافظه (انتقال به برنامه)"
                     app:cornerRadius="10dp" />
             </LinearLayout>
         </com.farsisub.app.ui.RgbBorderCardView>
@@ -192,10 +192,10 @@
                         android:text="ML Kit (سبک، همهٔ گوشی‌ها، حدود ۳۰ مگابایت برای هر زبان)" />
 
                     <RadioButton
-                        android:id="@+id/rbEngineFoxlet"
+                        android:id="@+id/rbEngineOnnx"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Mozilla Foxlet / Bergamot (کیفیت بالاتر، arm64، اندروید ۹+)" />
+                        android:text="ONNX (M2M100) — یک مدل برای همهٔ زبان‌ها، حدود ۶۳۵ مگابایت، بدون نیاز به Google Play" />
                 </RadioGroup>
 
                 <TextView
@@ -237,13 +237,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="مدل‌های ترجمهٔ آفلاین Mozilla Foxlet (Bergamot)"
+            android:text="مدل ترجمهٔ آفلاین ONNX (M2M100)"
             android:textColor="@color/textPrimary"
             android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/tvFoxletSupport"
+            android:id="@+id/tvOnnxSupport"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
@@ -252,7 +252,7 @@
             android:textSize="13sp" />
 
         <LinearLayout
-            android:id="@+id/foxletModelsContainer"
+            android:id="@+id/onnxModelContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
