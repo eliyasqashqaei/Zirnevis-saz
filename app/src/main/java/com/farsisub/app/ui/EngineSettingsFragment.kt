@@ -181,7 +181,7 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
         val online = prefs.translationMode == TranslationMode.ONLINE
         layoutOnlineProviders.visibility = if (online) View.VISIBLE else View.GONE
         tvModeNote.text = if (!online) {
-            "ترجمه کاملاً روی گوشی انجام می‌شود. موتور آفلاین (ML Kit یا Mozilla Foxlet) را از بخش «مدل‌ها» انتخاب و مدل زبان مبدأ را دانلود کنید. پس از دانلود به اینترنت نیاز ندارد. مدل‌های ML Kit به سرویس‌های Google Play نیاز دارند؛ Foxlet روی گوشی‌های arm64 اندروید ۹+ کار می‌کند."
+            "ترجمه کاملاً روی گوشی انجام می‌شود. موتور آفلاین (ML Kit یا ONNX M2M100) را از بخش «مدل‌ها» انتخاب و مدل را دانلود کنید. پس از دانلود به اینترنت نیاز ندارد. مدل‌های ML Kit به سرویس‌های Google Play نیاز دارند؛ ONNX یک مدل حدود ۶۳۵ مگابایتی برای همهٔ زبان‌ها است و کندتر کار می‌کند."
         } else {
             "متن تشخیص‌داده‌شده برای ترجمه به سرویس آنلاین انتخابی فرستاده می‌شود. در صورت خطا یا پایان زمان، سرویس‌های جایگزین سریع امتحان می‌شوند و اگر هیچ‌کدام پاسخ ندهند، خطای واضح فارسی نمایش داده می‌شود."
         }
