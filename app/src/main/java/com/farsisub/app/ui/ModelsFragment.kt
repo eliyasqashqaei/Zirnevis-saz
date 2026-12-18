@@ -9,12 +9,11 @@ import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.farsisub.app.Prefs
@@ -22,8 +21,8 @@ import com.farsisub.app.R
 import com.farsisub.app.speech.SpeechModel
 import com.farsisub.app.speech.SpeechModelManager
 import com.farsisub.app.speech.SpeechModels
-import com.farsisub.app.translate.FoxletManager
 import com.farsisub.app.translate.OfflineTranslationEngine
+import com.farsisub.app.translate.OnnxTranslator
 import com.farsisub.app.translate.TranslationManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -44,27 +43,40 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
     private lateinit var btnScanFolder: MaterialButton
     private lateinit var btnPickFolder: MaterialButton
     private lateinit var rgOfflineEngine: RadioGroup
-    private lateinit var rbEngineMlkit: android.widget.RadioButton
-    private lateinit var rbEngineFoxlet: android.widget.RadioButton
+    private lateinit var rbEngineMlkit: RadioButton
+    private lateinit var rbEngineOnnx: RadioButton
     private lateinit var tvOfflineEngineNote: TextView
-    private lateinit var foxletModelsContainer: LinearLayout
-    private lateinit var tvFoxletSupport: TextView
+    private lateinit var onnxModelContainer: LinearLayout
+    private lateinit var tvOnnxSupport: TextView
 
     private var pendingImportModelId: String? = null
 
-    private val importFileLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    private val importFolderLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             val modelId = pendingImportModelId
             pendingImportModelId = null
             if (uri != null && modelId != null) {
-                importSpeechModelFromUri(SpeechModels.byId(modelId), uri)
+                persistFolderPermission(uri)
+                importSpeechModelFolder(SpeechModels.byId(modelId), uri)
             }
         }
 
     private val pickFolderLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri != null) scanTree(uri)
+            if (uri != null) {
+                persistFolderPermission(uri)
+                scanTree(uri)
+            }
         }
+
+    private fun persistFolderPermission(uri: Uri) {
+        runCatching {
+            requireContext().contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+    }
 
     private data class SpeechRow(
         val root: MaterialCardView,
@@ -89,7 +101,7 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val btnDownload: MaterialButton
     )
 
-    private data class FoxletRow(
+    private data class OnnxRow(
         val root: MaterialCardView,
         val tvTitle: TextView,
         val tvDetails: TextView,
@@ -109,11 +121,12 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
     private val translationJobs = mutableMapOf<String, Job>()
     private val translationErrors = mutableMapOf<String, String>()
 
-    private val foxletRows = mutableMapOf<String, FoxletRow>()
-    private val foxletJobs = mutableMapOf<String, Job>()
-    private val foxletProgress = mutableMapOf<String, String>()
-    private val foxletErrors = mutableMapOf<String, String>()
-    private val foxletPrepared = mutableMapOf<String, Boolean>()
+    private var onnxRow: OnnxRow? = null
+    private var onnxJob: Job? = null
+    private var onnxReady: Boolean = false
+    private var onnxError: String? = null
+    @Volatile
+    private var onnxProgressText: String? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -122,33 +135,31 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         tvSelectedSpeechModel = view.findViewById(R.id.tvSelectedSpeechModel)
         speechContainer = view.findViewById(R.id.speechModelsContainer)
         translationContainer = view.findViewById(R.id.translationModelsContainer)
-        foxletModelsContainer = view.findViewById(R.id.foxletModelsContainer)
-        tvFoxletSupport = view.findViewById(R.id.tvFoxletSupport)
+        onnxModelContainer = view.findViewById(R.id.onnxModelContainer)
+        tvOnnxSupport = view.findViewById(R.id.tvOnnxSupport)
         tvDownloadFolder = view.findViewById(R.id.tvDownloadFolder)
         btnCopyFolderPath = view.findViewById(R.id.btnCopyFolderPath)
         btnScanFolder = view.findViewById(R.id.btnScanFolder)
         btnPickFolder = view.findViewById(R.id.btnPickFolder)
         rgOfflineEngine = view.findViewById(R.id.rgOfflineEngine)
         rbEngineMlkit = view.findViewById(R.id.rbEngineMlkit)
-        rbEngineFoxlet = view.findViewById(R.id.rbEngineFoxlet)
+        rbEngineOnnx = view.findViewById(R.id.rbEngineOnnx)
         tvOfflineEngineNote = view.findViewById(R.id.tvOfflineEngineNote)
 
         val folder = SpeechModelManager.downloadFolder(requireContext().applicationContext)
         tvDownloadFolder.text = folder.absolutePath
         btnCopyFolderPath.setOnClickListener { copyText("مسیر پوشه", folder.absolutePath) }
-        btnScanFolder.setOnClickListener { scanAppFolder() }
+        btnScanFolder.setOnClickListener { scanMainFolder() }
         btnPickFolder.setOnClickListener { runCatching { pickFolderLauncher.launch(null) } }
 
-        rbEngineFoxlet.isEnabled = FoxletManager.isSupported()
-        rbEngineFoxlet.alpha = if (FoxletManager.isSupported()) 1f else 0.4f
-        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.FOXLET && FoxletManager.isSupported()) {
-            rbEngineFoxlet.isChecked = true
+        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.ONNX) {
+            rbEngineOnnx.isChecked = true
         } else {
             rbEngineMlkit.isChecked = true
         }
         rgOfflineEngine.setOnCheckedChangeListener { _, checkedId ->
-            val engine = if (checkedId == R.id.rbEngineFoxlet) {
-                OfflineTranslationEngine.FOXLET
+            val engine = if (checkedId == R.id.rbEngineOnnx) {
+                OfflineTranslationEngine.ONNX
             } else {
                 OfflineTranslationEngine.MLKIT
             }
@@ -159,35 +170,17 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
 
         buildSpeechRows()
         buildTranslationRows()
-        buildFoxletRows()
+        buildOnnxRow()
         updateOfflineEngineViews()
         renderAll()
-        viewLifecycleOwner.lifecycleScope.launch {
-            if (!FoxletManager.isSupported()) return@launch
-            val appContext = requireContext().applicationContext
-            for (language in SpeechModels.languages) {
-                foxletPrepared[language.code] = runCatching {
-                    withContext(Dispatchers.IO) { FoxletManager.isPrepared(appContext, language.code) }
-                }.getOrDefault(false)
-            }
-            if (isAdded) renderAll()
-        }
+        refreshOnnxState()
     }
 
     override fun onResume() {
         super.onResume()
         if (!::prefs.isInitialized) return
-        viewLifecycleOwner.lifecycleScope.launch {
-            if (FoxletManager.isSupported()) {
-                val appContext = requireContext().applicationContext
-                for (language in SpeechModels.languages) {
-                    foxletPrepared[language.code] = runCatching {
-                        withContext(Dispatchers.IO) { FoxletManager.isPrepared(appContext, language.code) }
-                    }.getOrDefault(false)
-                }
-            }
-            if (isAdded) renderAll()
-        }
+        renderAll()
+        refreshOnnxState()
     }
 
     override fun onDestroyView() {
@@ -195,12 +188,24 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         translationJobs.clear()
         speechRows.clear()
         translationRows.clear()
-        foxletJobs.clear()
-        foxletRows.clear()
-        foxletProgress.clear()
-        foxletErrors.clear()
-        foxletPrepared.clear()
+        speechProgress.clear()
+        speechErrors.clear()
+        onnxJob = null
+        onnxRow = null
+        onnxProgressText = null
         super.onDestroyView()
+    }
+
+    private fun refreshOnnxState() {
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ready = withContext(Dispatchers.IO) { OnnxTranslator.isReady(appContext) }
+            if (!isAdded) return@launch
+            onnxReady = ready
+            if (ready && !prefs.onnxModelDownloaded) prefs.onnxModelDownloaded = true
+            if (!ready && prefs.onnxModelDownloaded) prefs.onnxModelDownloaded = false
+            renderOnnxRow()
+        }
     }
 
     private fun buildSpeechRows() {
@@ -233,7 +238,7 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
             row.btnImport.visibility = if (model.isBundled) View.GONE else View.VISIBLE
             row.btnImport.setOnClickListener {
                 pendingImportModelId = model.id
-                runCatching { importFileLauncher.launch(arrayOf("*/*")) }
+                runCatching { importFolderLauncher.launch(null) }
             }
             row.btnSelect.setOnClickListener { selectSpeechModel(model) }
             row.btnDownload.setOnClickListener { downloadSpeechModel(model) }
@@ -262,58 +267,45 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         }
     }
 
-    private fun buildFoxletRows() {
-        tvFoxletSupport.text = FoxletManager.supportNote()
-        if (!FoxletManager.isSupported()) {
-            val note = view?.findViewById<TextView>(R.id.tvFoxletSupport)
-            note?.text = FoxletManager.supportNote() + " موتور Foxlet روی این گوشی غیرفعال است."
-            return
-        }
-        for (language in SpeechModels.languages) {
-            val root = layoutInflater.inflate(R.layout.item_foxlet_model, foxletModelsContainer, false)
-                as MaterialCardView
-            val row = FoxletRow(
-                root = root,
-                tvTitle = root.findViewById(R.id.tvModelTitle),
-                tvDetails = root.findViewById(R.id.tvModelDetails),
-                tvStatus = root.findViewById(R.id.tvModelStatus),
-                progress = root.findViewById(R.id.pbModelProgress),
-                tvProgress = root.findViewById(R.id.tvModelProgressText),
-                btnDownload = root.findViewById(R.id.btnModelDownload),
-                btnDelete = root.findViewById(R.id.btnModelDelete)
-            )
-            row.tvTitle.text = "Foxlet: ${language.persianName} ← فارسی (Bergamot)"
-            row.tvDetails.text = "مدل ترجمهٔ آفلاین Foxlet/Bergamot برای ${language.persianName} به فارسی. کیفیت بالاتر از ML Kit. حجم حدود ۴۰ مگابایت. نیاز به arm64 و اندروید ۹+."
-            row.btnDownload.setOnClickListener { downloadFoxletModel(language.code) }
-            row.btnDelete.setOnClickListener { deleteFoxletModel(language.code) }
-            foxletRows[language.code] = row
-            foxletModelsContainer.addView(root)
-        }
+    private fun buildOnnxRow() {
+        tvOnnxSupport.text = "یک مدل M2M100 (حدود ۶۳۵ مگابایت) برای همهٔ زبان‌ها به فارسی. روی گوشی با ONNX Runtime اجرا می‌شود، به سرویس‌های Google Play نیاز ندارد و از ML Kit کندتر است. بعد از دانلود، اینترنت لازم ندارد."
+        val root = layoutInflater.inflate(R.layout.item_onnx_model, onnxModelContainer, false)
+            as MaterialCardView
+        val row = OnnxRow(
+            root = root,
+            tvTitle = root.findViewById(R.id.tvModelTitle),
+            tvDetails = root.findViewById(R.id.tvModelDetails),
+            tvStatus = root.findViewById(R.id.tvModelStatus),
+            progress = root.findViewById(R.id.pbModelProgress),
+            tvProgress = root.findViewById(R.id.tvModelProgressText),
+            btnDownload = root.findViewById(R.id.btnModelDownload),
+            btnDelete = root.findViewById(R.id.btnModelDelete)
+        )
+        row.tvTitle.text = "ONNX — ترجمهٔ آفلاین M2M100 (چندزبانه ← فارسی)"
+        row.tvDetails.text = "مدل ترجمهٔ عصبی M2M100 روی گوشی. انگلیسی، آلمانی، اسپانیایی، ترکی، ژاپنی و کره‌ای را به فارسی ترجمه می‌کند. حجم حدود ۶۳۵ مگابایت؛ پس از دانلود کاملاً آفلاین کار می‌کند. برای دانلود به Wi-Fi و فضای خالی کافی نیاز دارید."
+        row.btnDownload.setOnClickListener { downloadOnnxModel() }
+        row.btnDelete.setOnClickListener { deleteOnnxModel() }
+        onnxRow = row
+        onnxModelContainer.addView(root)
     }
 
-    private fun downloadFoxletModel(languageCode: String) {
-        if (foxletJobs[languageCode]?.isActive == true) return
-        foxletErrors.remove(languageCode)
-        foxletProgress.remove(languageCode)
+    private fun downloadOnnxModel() {
+        if (onnxJob?.isActive == true) return
+        onnxError = null
+        onnxProgressText = null
         val appContext = requireContext().applicationContext
         val job = viewLifecycleOwner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
             val result = try {
-                FoxletManager.prepare(appContext, languageCode) { downloaded, total, percent ->
-                    val text = if (percent >= 0 && total > 0) {
-                        val dMb = downloaded / (1024 * 1024)
-                        val tMb = total / (1024 * 1024)
-                        "${persianDigits(percent)}٪ — ${persianDigits(dMb.toInt())} از ${persianDigits(tMb.toInt())} مگابایت"
-                    } else {
-                        "${persianDigits((downloaded / (1024 * 1024)).toInt())} مگابایت"
-                    }
-                    foxletProgress[languageCode] = text
+                OnnxTranslator.downloadModel(appContext) { downloaded, total, percent ->
+                    val text = "${persianDigits(percent)}٪ — ${persianDigits((downloaded / (1024 * 1024)).toInt())} از ${persianDigits((total / (1024 * 1024)).toInt())} مگابایت"
+                    onnxProgressText = text
                     activity?.runOnUiThread {
                         if (!isAdded) return@runOnUiThread
-                        val row = foxletRows[languageCode] ?: return@runOnUiThread
-                        if (foxletJobs[languageCode] != null) {
+                        val row = onnxRow ?: return@runOnUiThread
+                        if (onnxJob != null) {
                             row.progress.visibility = View.VISIBLE
-                            row.progress.isIndeterminate = percent < 0
-                            if (percent >= 0) row.progress.progress = percent.coerceIn(0, 100)
+                            row.progress.isIndeterminate = false
+                            row.progress.progress = percent.coerceIn(0, 100)
                             row.tvProgress.text = text
                             row.tvProgress.visibility = View.VISIBLE
                         }
@@ -322,76 +314,67 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
             } catch (t: Throwable) {
                 Result.failure(t)
             }
-            foxletJobs.remove(languageCode)
+            onnxJob = null
             if (!isAdded) return@launch
-            foxletProgress.remove(languageCode)
+            onnxProgressText = null
             result.onSuccess {
-                foxletPrepared[languageCode] = true
-                renderFoxletRow(languageCode)
-                Toast.makeText(
-                    requireContext(),
-                    "مدل Foxlet برای ${SpeechModels.persianName(languageCode)} آماده است.",
-                    Toast.LENGTH_SHORT
-                ).show()
+                onnxReady = true
+                prefs.onnxModelDownloaded = true
+                renderAll()
+                Toast.makeText(requireContext(), "مدل ترجمهٔ ONNX آماده است.", Toast.LENGTH_LONG).show()
             }.onFailure { error ->
-                foxletErrors[languageCode] = error.message ?: "آماده‌سازی Foxlet ناموفق بود."
-                renderFoxletRow(languageCode)
+                onnxError = error.message ?: "دانلود مدل ONNX ناموفق بود."
+                renderAll()
             }
         }
-        foxletJobs[languageCode] = job
-        renderFoxletRow(languageCode)
+        onnxJob = job
         job.start()
+        renderOnnxRow()
     }
 
-    private fun deleteFoxletModel(languageCode: String) {
-        val context = context ?: return
-        if (foxletJobs[languageCode]?.isActive == true) return
+    private fun deleteOnnxModel() {
+        if (onnxJob?.isActive == true) return
+        onnxError = null
+        onnxProgressText = null
         val appContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    FoxletManager.delete(appContext, languageCode)
-                }
-            } catch (t: Throwable) {
-                foxletErrors[languageCode] = t.message ?: "حذف ناموفق بود."
-            }
+            withContext(Dispatchers.IO) { OnnxTranslator.deleteModel(appContext) }
             if (!isAdded) return@launch
-            foxletErrors.remove(languageCode)
-            foxletProgress.remove(languageCode)
-            foxletPrepared[languageCode] = false
-            renderFoxletRow(languageCode)
-            Toast.makeText(requireContext(), "مدل Foxlet حذف شد.", Toast.LENGTH_SHORT).show()
+            onnxReady = false
+            prefs.onnxModelDownloaded = false
+            renderAll()
+            Toast.makeText(requireContext(), "مدل ONNX حذف شد.", Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun renderFoxletRow(languageCode: String) {
-        val row = foxletRows[languageCode] ?: return
-        val context = context ?: return
-        val isSupported = FoxletManager.isSupported()
-        val prepared = isSupported && (foxletPrepared[languageCode] == true)
-        val busy = foxletJobs[languageCode]?.isActive == true
-        val progressText = foxletProgress[languageCode]
-        val error = foxletErrors[languageCode]
+    private fun renderOnnxRow() {
+        val row = onnxRow ?: return
+        val busy = onnxJob != null
+        val progressText = onnxProgressText
+        val error = onnxError
         row.tvStatus.text = when {
-            !isSupported -> "روی این گوشی پشتیبانی نمی‌شود (arm64 + اندروید ۹+ لازم است)."
+            busy && progressText != null -> "در حال دانلود مدل ONNX…"
             busy -> "در حال آماده‌سازی…"
             error != null -> "خطا: $error"
-            prepared -> "آماده است (Foxlet)"
-            else -> "آماده نیست — برای استفاده از موتور Foxlet باید این مدل را آماده کنید."
+            onnxReady -> "آماده است (ONNX M2M100)"
+            else -> "دانلود نشده — برای استفاده از موتور ONNX این مدل را دانلود کنید."
         }
         row.tvStatus.setTextColor(
-            if (prepared) android.graphics.Color.parseColor("#4CAF50") else android.graphics.Color.GRAY
+            if (onnxReady) android.graphics.Color.parseColor("#4CAF50")
+            else android.graphics.Color.GRAY
         )
-        row.progress.visibility = if (busy && progressText != null) View.VISIBLE else View.GONE
-        row.tvProgress.visibility = if (busy && progressText != null) View.VISIBLE else View.GONE
-        if (busy && progressText != null) row.tvProgress.text = progressText
-        row.btnDelete.visibility = if (prepared && !busy) View.VISIBLE else View.GONE
-        row.btnDownload.isEnabled = !busy && isSupported
+        val showProgress = busy && progressText != null
+        row.progress.visibility = if (showProgress) View.VISIBLE else View.GONE
+        row.progress.isIndeterminate = false
+        row.tvProgress.visibility = if (showProgress) View.VISIBLE else View.GONE
+        if (showProgress) row.tvProgress.text = progressText
+        row.btnDownload.visibility = if (onnxReady && !busy) View.GONE else View.VISIBLE
+        row.btnDownload.isEnabled = !busy
+        row.btnDelete.visibility = if (onnxReady && !busy) View.VISIBLE else View.GONE
     }
 
     private fun renderSpeechRow(model: SpeechModel) {
         val row = speechRows[model.id] ?: return
-        val context = context ?: return
         val appContext = requireContext().applicationContext
         val installed = SpeechModelManager.isInstalled(appContext, model)
         val busy = speechJobs[model.id]?.isActive == true
@@ -399,24 +382,42 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val progressText = speechProgress[model.id]
         val error = speechErrors[model.id]
         row.tvStatus.text = when {
-            busy && progressText != null -> "در حال دانلود…"
+            busy && progressText != null && progressText.startsWith("در حال") -> progressText
+            busy -> "در حال دانلود…"
             error != null -> "خطا: $error"
             installed -> if (selected) "انتخاب شده" else "آماده است"
             model.isBundled -> "داخل APK — آماده"
             else -> "دانلود نشده"
         }
-        row.progress.visibility = if (busy && progressText != null) View.VISIBLE else View.GONE
-        row.tvProgress.visibility = if (busy && progressText != null) View.VISIBLE else View.GONE
-        if (busy && progressText != null) row.tvProgress.text = progressText
-        row.btnSelect.isEnabled = installed && !busy
-        row.btnDownload.isEnabled = !busy && !(model.isBundled && installed)
+        if (busy && progressText != null) {
+            row.progress.visibility = View.VISIBLE
+            row.tvProgress.visibility = View.VISIBLE
+            row.tvProgress.text = progressText
+            val indeterminate = progressText.startsWith("در حال")
+            row.progress.isIndeterminate = indeterminate
+            if (!indeterminate) {
+                val match = Regex("([۰-۹0-9]+)٪").find(progressText)
+                val pct = match?.groupValues?.get(1)
+                    ?.map { ch -> if (ch in '۰'..'۹') ('0' + (ch - '۰')) else ch }
+                    ?.joinToString("")?.toIntOrNull()
+                if (pct != null) row.progress.progress = pct.coerceIn(0, 100)
+            }
+        } else {
+            row.progress.visibility = View.GONE
+            row.tvProgress.visibility = View.GONE
+        }
+        row.btnSelect.visibility = if (installed && !busy) View.VISIBLE else View.GONE
+        row.btnSelect.isEnabled = installed && !busy && !selected
+        row.btnSelect.text = if (selected) "انتخاب شده" else "انتخاب"
+        row.btnDownload.visibility = if (installed) View.GONE else View.VISIBLE
+        row.btnDownload.isEnabled = !busy
         row.btnDelete.visibility = if (!model.isBundled && installed && !busy) View.VISIBLE else View.GONE
         row.root.strokeColor = if (selected) android.graphics.Color.parseColor("#E53935") else android.graphics.Color.parseColor("#333333")
     }
 
     private fun renderTranslationRow(languageCode: String) {
         val row = translationRows[languageCode] ?: return
-        val downloaded = prefs.isTranslationModelDownloaded(languageCode)
+        val downloaded = prefs.isMlkitModelDownloaded(languageCode)
         val busy = translationJobs[languageCode]?.isActive == true
         val error = translationErrors[languageCode]
         row.tvStatus.text = when {
@@ -431,10 +432,8 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
     private fun renderAll() {
         tvSelectedSpeechModel.text = "مدل صوتی انتخاب‌شده: ${SpeechModels.byId(prefs.speechModelId).title}"
         for (model in SpeechModels.all) renderSpeechRow(model)
-        for (language in SpeechModels.languages) {
-            renderTranslationRow(language.code)
-            renderFoxletRow(language.code)
-        }
+        for (language in SpeechModels.languages) renderTranslationRow(language.code)
+        renderOnnxRow()
         updateOfflineEngineViews()
     }
 
@@ -442,9 +441,9 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val engine = prefs.offlineTranslationEngine
         tvOfflineEngineNote.text = when (engine) {
             OfflineTranslationEngine.MLKIT ->
-                "ML Kit: سبک، روی همهٔ گوشی‌ها، به سرویس‌های Google Play نیاز دارد."
-            OfflineTranslationEngine.FOXLET ->
-                "Foxlet/Bergamot: کیفیت بالاتر، فقط arm64 و اندروید ۹+. " + FoxletManager.supportNote()
+                "ML Kit: سبک و سریع، روی همهٔ گوشی‌ها، هر زبان حدود ۳۰ مگابایت، به سرویس‌های Google Play نیاز دارد."
+            OfflineTranslationEngine.ONNX ->
+                "ONNX (M2M100): یک مدل حدود ۶۳۵ مگابایتی برای همهٔ زبان‌ها، بدون نیاز به Google Play، کندتر از ML Kit."
         }
     }
 
@@ -514,7 +513,7 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
                 renderAll()
                 Toast.makeText(
                     requireContext(),
-                    "مدل صوتی آماده است. اگر می‌خواهید در حالت زنده استفاده شود، «انتخاب» را بزنید.",
+                    "مدل صوتی آماده است. برای انتخاب آن دکمهٔ «انتخاب» را بزنید.",
                     Toast.LENGTH_LONG
                 ).show()
             }.onFailure { error ->
@@ -524,11 +523,11 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
             }
         }
         speechJobs[model.id] = job
-        renderSpeechRow(model)
         job.start()
+        renderSpeechRow(model)
     }
 
-    private fun importSpeechModelFromUri(model: SpeechModel, uri: Uri) {
+    private fun importSpeechModelFolder(model: SpeechModel, uri: Uri) {
         val context = context ?: return
         if (speechJobs[model.id]?.isActive == true) return
         speechErrors.remove(model.id)
@@ -536,38 +535,73 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
         val appContext = requireContext().applicationContext
         val job = viewLifecycleOwner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
             val result = try {
-                withContext(Dispatchers.IO) {
-                    SpeechModelManager.importFromUri(appContext, model, uri)
+                val outcome = withContext(Dispatchers.IO) {
+                    SpeechModelManager.importFolderFromTree(appContext, model, uri)
                 }
-                Result.success(Unit)
+                Result.success(outcome)
             } catch (t: Throwable) {
                 Result.failure(t)
             }
             speechJobs.remove(model.id)
             speechProgress.remove(model.id)
             if (!isAdded) return@launch
-            result.onSuccess {
+            result.onSuccess { outcome ->
+                speechErrors.remove(model.id)
                 renderAll()
-                Toast.makeText(
-                    requireContext(),
-                    "فایل مدل «${model.title}» با موفقیت وارد شد.",
-                    Toast.LENGTH_LONG
-                ).show()
+                val how = if (outcome.moved) {
+                    "پوشهٔ مدل به برنامه منتقل شد."
+                } else {
+                    "پوشهٔ مدل کپی شد؛ حذف پوشهٔ اصلی ممکن نشد و می‌توانید خودتان آن را حذف کنید."
+                }
+                Toast.makeText(requireContext(), "«${model.title}» آماده شد. $how", Toast.LENGTH_LONG).show()
             }.onFailure { error ->
-                speechErrors[model.id] = error.message ?: "ورود فایل ناموفق بود."
+                speechErrors[model.id] = error.message ?: "ورود پوشه ناموفق بود."
                 renderAll()
             }
         }
         speechJobs[model.id] = job
-        renderSpeechRow(model)
+        speechProgress[model.id] = "در حال انتقال پوشه…"
         job.start()
+        renderSpeechRow(model)
     }
 
-    private fun scanAppFolder() {
+    private fun scanMainFolder() {
         val context = context ?: return
-        val folder = SpeechModelManager.downloadFolder(requireContext().applicationContext)
+        val appContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
-            val outcomes = SpeechModelManager.scanFolder(context.applicationContext, folder)
+            val outcomes = withContext(Dispatchers.IO) {
+                SpeechModelManager.scanMainFolder(appContext)
+            }
+            if (!isAdded) return@launch
+            var ok = 0
+            var failed = 0
+            for (outcome in outcomes) {
+                if (outcome.error == null) {
+                    ok++
+                } else {
+                    failed++
+                    speechErrors[outcome.model.id] = outcome.error ?: "ورود ناموفق"
+                }
+            }
+            renderAll()
+            val exampleFolder = SpeechModels.byId("en-large").archiveFileName.substringBeforeLast(".zip")
+            val message = when {
+                outcomes.isEmpty() ->
+                    "پوشهٔ مدلی در پوشهٔ اصلی برنامه پیدا نشد. پوشهٔ بازشدهٔ مدل (مثلاً «$exampleFolder») را داخل همان مسیر بالا بگذارید و دوباره بزنید."
+                failed == 0 -> "${persianDigits(ok)} مدل از پوشهٔ اصلی برنامه آماده شد."
+                else -> "${persianDigits(ok)} مدل آماده شد و ${persianDigits(failed)} مدل خطا داد."
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun scanTree(uri: Uri) {
+        val context = context ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val appContext = requireContext().applicationContext
+            val outcomes = withContext(Dispatchers.IO) {
+                SpeechModelManager.scanTree(appContext, uri)
+            }
             if (!isAdded) return@launch
             var ok = 0
             var failed = 0
@@ -581,52 +615,8 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
             }
             renderAll()
             val message = when {
-                outcomes.isEmpty() -> "فایلی برای مدل‌های شناخته‌شده در این پوشه پیدا نشد. نام فایل باید مثل لینک دانلود باشد (مثلاً ${SpeechModels.byId("sherpa-en-kroko").archiveFileName})."
-                failed == 0 -> "${persianDigits(ok)} مدل با موفقیت وارد شد."
-                else -> "${persianDigits(ok)} مدل وارد شد و ${persianDigits(failed)} مدل خطا داد."
-            }
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun scanTree(uri: Uri) {
-        val context = context ?: return
-        runCatching {
-            requireContext().contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        }
-        viewLifecycleOwner.lifecycleScope.launch {
-            val root = DocumentFile.fromTreeUri(requireContext(), uri)
-            if (root == null) {
-                Toast.makeText(context, "خواندن پوشه ممکن نشد.", Toast.LENGTH_LONG).show()
-                return@launch
-            }
-            var ok = 0
-            var failed = 0
-            var found = 0
-            val appContext = requireContext().applicationContext
-            for (doc in root.listFiles()) {
-                if (!doc.isFile) continue
-                val name = doc.name ?: continue
-                val model = SpeechModelManager.matchModelForFile(name) ?: continue
-                found++
-                if (SpeechModelManager.isInstalled(appContext, model)) continue
-                try {
-                    withContext(Dispatchers.IO) {
-                        SpeechModelManager.importFromUri(appContext, model, doc.uri)
-                    }
-                    ok++
-                } catch (t: Throwable) {
-                    failed++
-                    speechErrors[model.id] = t.message ?: "ورود ناموفق"
-                }
-            }
-            if (!isAdded) return@launch
-            renderAll()
-            val message = when {
-                found == 0 -> "در این پوشه فایل ZIP یا TAR.BZ2 مربوط به مدل‌های شناخته‌شده پیدا نشد."
+                outcomes.isEmpty() ->
+                    "در این پوشه فایل ZIP/TAR.BZ2 یا پوشهٔ مدل‌های شناخته‌شده پیدا نشد. نام پوشه یا فایل باید نام همان مدل باشد."
                 failed == 0 -> "${persianDigits(ok)} مدل از پوشه وارد شد."
                 else -> "${persianDigits(ok)} مدل وارد شد و ${persianDigits(failed)} مدل خطا داد."
             }
@@ -674,8 +664,8 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
             }
         }
         translationJobs[languageCode] = job
-        renderTranslationRow(languageCode)
         job.start()
+        renderTranslationRow(languageCode)
     }
 
     private fun copyText(label: String, text: String) {
@@ -691,7 +681,4 @@ class ModelsFragment : Fragment(R.layout.fragment_models) {
             if (ch in '0'..'9') digits[ch - '0'] else ch
         }.joinToString("")
     }
-
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density + 0.5f).toInt()
 }
