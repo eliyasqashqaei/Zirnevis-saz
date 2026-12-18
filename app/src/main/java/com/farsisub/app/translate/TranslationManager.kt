@@ -32,7 +32,7 @@ enum class TranslationMode { OFFLINE, ONLINE }
 
 enum class OfflineTranslationEngine(val title: String) {
     MLKIT("ML Kit"),
-    FOXLET("Mozilla Foxlet (Bergamot)");
+    ONNX("ONNX (M2M100)");
 
     companion object {
         fun fromName(name: String?): OfflineTranslationEngine =
@@ -64,7 +64,8 @@ class TranslationException(
  * Source-language -> Persian translation.
  *
  * OFFLINE: ML Kit on-device translation. A model is downloaded once per source language
- * (about 30 MB) and then runs without internet on the device.
+ * (about 30 MB) and then runs without internet on the device. The second offline engine
+ * is ONNX (M2M100), a single multilingual model for all supported languages.
  *
  * ONLINE: a selected provider is tried first, with quick fallbacks between the keyless
  * services. Supported providers: MyMemory (no key), Google public endpoint (no key),
@@ -124,9 +125,9 @@ class TranslationManager(context: Context) {
     }
 
     suspend fun downloadOfflineModel(sourceLang: String = "en"): Result<Unit> {
-        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.FOXLET) {
-            val result = FoxletManager.prepare(appContext, sourceLang) { _, _, _ -> }
-            if (result.isSuccess) prefs.markTranslationModelDownloaded(sourceLang)
+        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.ONNX) {
+            val result = OnnxTranslator.downloadModel(appContext) { _, _, _ -> }
+            if (result.isSuccess) prefs.onnxModelDownloaded = true
             return result
         }
         return try {
@@ -170,8 +171,8 @@ class TranslationManager(context: Context) {
     }
 
     private suspend fun translateOffline(text: String, sourceLang: String): Result<String> {
-        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.FOXLET) {
-            return FoxletManager.translate(appContext, text, sourceLang)
+        if (prefs.offlineTranslationEngine == OfflineTranslationEngine.ONNX) {
+            return OnnxTranslator.translate(appContext, text, sourceLang)
         }
         return try {
             val output = offlineMutex.withLock {
