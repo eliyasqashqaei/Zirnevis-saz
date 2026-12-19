@@ -77,12 +77,20 @@ object SpeechModelManager {
         return hasStructure(dir, model)
     }
 
+    private fun hasSherpaFiles(names: List<String>): Boolean =
+        names.any { it.startsWith("encoder") && it.endsWith(".onnx") } &&
+            names.any { it.startsWith("decoder") && it.endsWith(".onnx") } &&
+            names.any { it.startsWith("joiner") && it.endsWith(".onnx") } &&
+            names.contains("tokens.txt")
+
+    private fun fileNamesLower(dir: File): List<String> =
+        dir.list()?.map { it.lowercase() } ?: emptyList()
+
     private fun hasStructure(dir: File, model: SpeechModel): Boolean =
         when (model.engine) {
             SpeechEngineType.VOSK ->
                 File(dir, "am/final.mdl").exists() && File(dir, "conf/model.conf").exists()
-            SpeechEngineType.SHERPA ->
-                SHERPA_FILES.all { File(dir, it).exists() }
+            SpeechEngineType.SHERPA -> hasSherpaFiles(fileNamesLower(dir))
         }
 
     /** Returns the usable model directory. Extracts the bundled asset if needed. */
@@ -121,6 +129,9 @@ object SpeechModelManager {
         model: SpeechModel,
         onProgress: (downloadedBytes: Long, totalBytes: Long, percent: Int) -> Unit
     ): File = withContext(Dispatchers.IO) {
+        if (model.files.isNotEmpty()) {
+            return@withContext downloadMultiFileModel(context.applicationContext, model, onProgress)
+        }
         val urlText = model.url ?: throw IOException("این مدل داخل برنامه است و نیازی به دانلود ندارد.")
         val appContext = context.applicationContext
         val folder = downloadFolder(appContext)
@@ -308,18 +319,25 @@ object SpeechModelManager {
 
     fun matchModelForFile(fileNameRaw: String): SpeechModel? {
         val name = fileNameRaw.lowercase().trim()
-        val stem = archiveStem(name)
         return SpeechModels.all
             .filter { !it.isBundled }
-            .firstOrNull { model ->
-                val archive = model.archiveFileName.lowercase()
-                val modelStem = archiveStem(archive)
-                name == archive ||
-                    stem == modelStem ||
-                    name.contains(model.id.lowercase()) ||
-                    (stem.length >= 5 && stem.contains(modelStem)) ||
-                    (modelStem.length >= 5 && modelStem.contains(stem))
-            }
+            .firstOrNull { model -> matchesModelName(name, model) }
+    }
+
+    /** True when [rawName] looks like the model folder/file name (name or extra hints). */
+    private fun matchesModelName(rawName: String, model: SpeechModel): Boolean {
+        val name = rawName.lowercase().trim()
+        val stem = archiveStem(name)
+        val archive = model.archiveFileName.lowercase()
+        val modelStem = archiveStem(archive)
+        if (name == archive || stem == modelStem || name.contains(model.id.lowercase())) return true
+        if (stem.length >= 5 && stem.contains(modelStem)) return true
+        if (modelStem.length >= 5 && modelStem.contains(stem)) return true
+        for (hint in model.matchHints) {
+            val h = hint.lowercase()
+            if (name.contains(h) || (stem.length >= 4 && h.contains(stem) && stem != "q8" && stem != "q4")) return true
+        }
+        return false
     }
 
     // ------------------------------------------------------------ folder import (SAF)
@@ -331,7 +349,8 @@ object SpeechModelManager {
             SpeechEngineType.VOSK ->
                 doc.findFile("am")?.findFile("final.mdl") != null &&
                     doc.findFile("conf")?.findFile("model.conf") != null
-            SpeechEngineType.SHERPA -> SHERPA_FILES.all { doc.findFile(it) != null }
+            SpeechEngineType.SHERPA ->
+                hasSherpaFiles(doc.listFiles().mapNotNull { it.name?.lowercase() })
         }
 
     private fun findModelFolderInTree(doc: DocumentFile, model: SpeechModel, depth: Int): DocumentFile? {
@@ -403,36 +422,41 @@ object SpeechModelManager {
         model: SpeechModel,
         folderDoc: DocumentFile
     ): FolderImportResult {
-        val target = defaultModelDir(context, model)
-        val parent = target.parentFile ?: context.filesDir
-        if (!parent.exists() && !parent.mkdirs()) {
-            throw IOException("امکان ساخت پوشهٔ مدل صوتی نیست.")
-        }
-        val temp = File(parent, "${model.id}.importing")
+        // Move the picked folder into the app's main folder (FarsiSub/models/<id>),
+        // then read it directly from there without keeping a second copy.
+        val appContext = context.applicationContext
+        val modelsDir = File(downloadFolder(appContext), "models").apply { mkdirs() }
+        val target = File(modelsDir, model.id)
+        val temp = File(modelsDir, "${model.id}.importing")
         if (temp.exists()) temp.deleteRecursively()
         if (!temp.mkdirs() && !temp.exists()) {
             throw IOException("امکان ساخت پوشهٔ مدل صوتی نیست.")
         }
-        val copied = copyDocumentDir(context, folderDoc, temp)
+        val copied = copyDocumentDir(appContext, folderDoc, temp)
         if (!copied || !hasStructure(temp, model)) {
             runCatching { temp.deleteRecursively() }
-            throw IOException("کپی پوشهٔ مدل ناموفق بود یا ساختار پوشه معتبر نیست.")
+            throw IOException(
+                "پوشهٔ انتخاب‌شده ساختار مدل «${model.title}» را ندارد. " +
+                    if (model.engine == SpeechEngineType.SHERPA)
+                        "پوشه باید encoder*.onnx، decoder*.onnx، joiner*.onnx و tokens.txt را مستقیم داشته باشد."
+                    else
+                        "پوشه باید پوشه‌های am (با final.mdl) و conf (با model.conf) را داشته باشد."
+            )
         }
         if (target.exists()) target.deleteRecursively()
         if (!temp.renameTo(target)) {
             runCatching { temp.deleteRecursively() }
-            throw IOException("انتقال پوشهٔ مدل به حافظهٔ برنامه ممکن نشد.")
+            throw IOException("انتقال پوشهٔ مدل به پوشهٔ اصلی برنامه ممکن نشد.")
         }
         File(target, ".ready").writeText("ok")
-        Prefs(context.applicationContext).setSpeechModelPath(model.id, null)
+        Prefs(appContext).setSpeechModelPath(model.id, target.absolutePath)
         val moved = deleteDocumentTree(folderDoc)
         return FolderImportResult(moved, target)
     }
 
     /**
      * Imports a folder picked with the system folder picker for one model: moves an
-     * extracted model folder into private storage (deleting the source to save space),
-     * or extracts a matching archive found in the folder.
+     * extracted model folder into the app's main folder, or extracts a matching archive.
      */
     suspend fun importFolderFromTree(context: Context, model: SpeechModel, treeUri: Uri): FolderImportResult =
         withContext(Dispatchers.IO) {
@@ -454,58 +478,179 @@ object SpeechModelManager {
                 return@withContext FolderImportResult(deleted, defaultModelDir(appContext, model))
             }
             throw IOException(
-                "پوشهٔ مدل «${model.title}» در پوشهٔ انتخاب‌شده پیدا نشد. پوشه باید فایل‌های مدل را مستقیم داشته باشد."
+                "پوشهٔ مدل «${model.title}» در پوشهٔ انتخاب‌شده پیدا نشد. " +
+                    "پوشه‌ای را انتخاب کنید که خودش فایل‌های مدل را داشته باشد " +
+                    if (model.engine == SpeechEngineType.SHERPA)
+                        "(encoder*.onnx، decoder*.onnx، joiner*.onnx و tokens.txt) یا فایل ZIP/TAR.BZ2 همان مدل."
+                    else
+                        "(پوشه‌های am و conf) یا فایل ZIP همان مدل."
             )
         }
+
+    private fun moveOrCopy(src: File, dst: File) {
+        dst.parentFile?.mkdirs()
+        if (dst.exists()) dst.delete()
+        if (!src.renameTo(dst)) {
+            src.copyTo(dst, overwrite = true)
+            runCatching { src.delete() }
+        }
+    }
+
+    /**
+     * Downloads a multi-file model (Hugging Face style files) with DownloadManager into a
+     * temporary folder in FarsiSub, then moves the files into private storage.
+     */
+    private suspend fun downloadMultiFileModel(
+        context: Context,
+        model: SpeechModel,
+        onProgress: (downloadedBytes: Long, totalBytes: Long, percent: Int) -> Unit
+    ): File {
+        val appContext = context.applicationContext
+        val target = defaultModelDir(appContext, model)
+        val folder = downloadFolder(appContext)
+        val tmpRelative = "FarsiSub/.tmp-${model.id}"
+        val tmpDir = File(folder, ".tmp-${model.id}").apply { mkdirs() }
+        val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+            ?: throw IOException("سرویس دانلود اندروید در دسترس نیست.")
+        val totalBytes = model.files.sumOf { it.bytes }
+        val free = runCatching { StatFs(folder.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
+        if (free < totalBytes * 2L + 64L * 1024 * 1024) {
+            throw IOException(
+                "فضای حافظه کافی نیست. برای این مدل حدود ${formatMb(totalBytes * 2L)} مگابایت فضای خالی لازم است."
+            )
+        }
+        if (!target.exists() && !target.mkdirs()) throw IOException("امکان ساخت پوشهٔ مدل صوتی نیست.")
+        var completed = 0L
+        var lastPercent = -1
+        for (file in model.files) {
+            val dest = File(tmpDir, file.name)
+            runCatching { dest.delete() }
+            val request = DownloadManager.Request(Uri.parse(file.url)).apply {
+                setTitle("FarsiSub — ${model.title}")
+                setDescription("دانلود ${file.name}")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(false)
+                setDestinationInExternalFilesDir(
+                    appContext,
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "$tmpRelative/${file.name}"
+                )
+            }
+            val id = try {
+                dm.enqueue(request)
+            } catch (t: Throwable) {
+                throw IOException("شروع دانلود ممکن نشد: ${t.message ?: "خطای نامشخص"}")
+            }
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                var status = -1
+                var downloaded = 0L
+                dm.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        val bytesIndex = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                        if (bytesIndex >= 0) downloaded = cursor.getLong(bytesIndex).coerceAtLeast(0)
+                    }
+                }
+                if (status == -1) throw IOException("وضعیت دانلود پیدا نشد.")
+                if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                    val overall = completed + downloaded.coerceAtLeast(dest.length())
+                    val pct = ((overall * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                    runCatching { onProgress(overall, totalBytes, pct) }
+                    break
+                }
+                if (status == DownloadManager.STATUS_FAILED) {
+                    throw IOException("دانلود مدل ناموفق بود: ${failureReason(dm, id)}")
+                }
+                val overall = completed + downloaded
+                val pct = ((overall * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                if (pct != lastPercent) {
+                    lastPercent = pct
+                    runCatching { onProgress(overall, totalBytes, pct) }
+                }
+                delay(500)
+            }
+            if (!dest.isFile || dest.length() < file.bytes * 9 / 10) {
+                throw IOException("فایل ${file.name} کامل دانلود نشد. دوباره تلاش کنید.")
+            }
+            moveOrCopy(dest, File(target, file.name))
+            completed += file.bytes
+        }
+        runCatching { tmpDir.deleteRecursively() }
+        Prefs(appContext).setSpeechModelPath(model.id, null)
+        if (!verifyStructure(target, model)) {
+            throw IOException("ساختار فایل‌های دانلودشدهٔ مدل صوتی معتبر نیست.")
+        }
+        File(target, ".ready").writeText("ok")
+        return target
+    }
 
     /**
      * Reads models placed by the user in the app's main folder (FarsiSub). Extracted model
      * folders are used in place (no copy); archives are extracted and then removed.
+     * When [onlyModelId] is set, only that model is looked for and its folder name does
+     * not need to match (its files just have to have the right structure).
      */
-    suspend fun scanMainFolder(context: Context): List<ImportOutcome> = withContext(Dispatchers.IO) {
-        val appContext = context.applicationContext
-        val prefs = Prefs(appContext)
-        val base = downloadFolder(appContext)
-        val results = ArrayList<ImportOutcome>()
+    suspend fun scanMainFolder(context: Context): List<ImportOutcome> =
+        scanMainFolder(context, null)
 
-        fun walk(dir: File, depth: Int) {
-            val children = dir.listFiles()?.sortedBy { it.name } ?: return
-            for (entry in children) {
-                if (entry.isDirectory) {
-                    val model = matchModelForFile(entry.name)
-                    if (model != null && hasStructure(entry, model)) {
-                        if (!isInstalled(appContext, model)) {
-                            prefs.setSpeechModelPath(model.id, entry.absolutePath)
+    suspend fun scanMainFolder(context: Context, onlyModelId: String?): List<ImportOutcome> =
+        withContext(Dispatchers.IO) {
+            val appContext = context.applicationContext
+            val prefs = Prefs(appContext)
+            val base = downloadFolder(appContext)
+            val results = ArrayList<ImportOutcome>()
+            val onlyModel = onlyModelId?.let { SpeechModels.byId(it) }
+
+            fun walk(dir: File, depth: Int, ancestorNames: String) {
+                val children = dir.listFiles()?.sortedBy { it.name } ?: return
+                for (entry in children) {
+                    if (entry.isDirectory) {
+                        val combined = (ancestorNames + " " + entry.name).trim()
+                        val candidates = if (onlyModel != null) listOf(onlyModel) else SpeechModels.all
+                        val dirModel = candidates.firstOrNull { candidate ->
+                            !candidate.isBundled && hasStructure(entry, candidate) &&
+                                (onlyModel != null || matchesModelName(combined, candidate))
+                        }
+                        if (dirModel != null) {
+                            val current = prefs.speechModelPath(dirModel.id)
+                            if (!isInstalled(appContext, dirModel) || current != entry.absolutePath) {
+                                prefs.setSpeechModelPath(dirModel.id, entry.absolutePath)
+                                results.add(ImportOutcome(dirModel, null))
+                            }
+                            continue
+                        }
+                        if (depth > 0) walk(entry, depth - 1, combined)
+                    } else if (entry.isFile) {
+                        val name = entry.name
+                        if (!isArchiveName(name)) continue
+                        val model = if (onlyModel != null) {
+                            if (matchesModelName(name, onlyModel)) onlyModel else null
+                        } else {
+                            matchModelForFile(name)
+                        } ?: continue
+                        if (isInstalled(appContext, model)) continue
+                        try {
+                            FileInputStream(entry).use { input ->
+                                installArchive(appContext, model, input, name)
+                            }
+                            runCatching { entry.delete() }
+                            prefs.setSpeechModelPath(model.id, null)
                             results.add(ImportOutcome(model, null))
+                        } catch (t: Throwable) {
+                            results.add(ImportOutcome(model, t.message ?: "ورود مدل ناموفق بود."))
                         }
-                        continue
-                    }
-                    if (depth > 0) walk(entry, depth - 1)
-                } else if (entry.isFile) {
-                    val name = entry.name
-                    if (!isArchiveName(name)) continue
-                    val model = matchModelForFile(name) ?: continue
-                    if (isInstalled(appContext, model)) continue
-                    try {
-                        FileInputStream(entry).use { input ->
-                            installArchive(appContext, model, input, name)
-                        }
-                        runCatching { entry.delete() }
-                        prefs.setSpeechModelPath(model.id, null)
-                        results.add(ImportOutcome(model, null))
-                    } catch (t: Throwable) {
-                        results.add(ImportOutcome(model, t.message ?: "ورود مدل ناموفق بود."))
                     }
                 }
             }
+            walk(base, 4, "")
+            results
         }
-        walk(base, 3)
-        results
-    }
 
     /**
      * Scans a folder picked with the system folder picker and imports matching archives
-     * and extracted model folders (extracted folders are moved into private storage).
+     * and extracted model folders (extracted folders are moved into the app's main folder).
      */
     suspend fun scanTree(context: Context, uri: Uri): List<ImportOutcome> = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
@@ -564,7 +709,8 @@ object SpeechModelManager {
     }
 
     private fun importExtractedFolder(context: Context, model: SpeechModel, source: File): File {
-        val target = modelDir(context, model)
+        val target = defaultModelDir(context, model)
+        Prefs(context.applicationContext).setSpeechModelPath(model.id, null)
         if (target.exists()) target.deleteRecursively()
         if (!target.mkdirs() && !target.exists()) throw IOException("امکان ساخت پوشهٔ مدل صوتی نیست.")
         source.copyRecursively(target, overwrite = true)
@@ -585,7 +731,8 @@ object SpeechModelManager {
         input: InputStream,
         fileName: String
     ): File {
-        val target = modelDir(context, model)
+        val target = defaultModelDir(context, model)
+        Prefs(context.applicationContext).setSpeechModelPath(model.id, null)
         val parent = target.parentFile ?: context.filesDir
         if (!parent.exists() && !parent.mkdirs()) {
             throw IOException("امکان ساخت پوشهٔ مدل صوتی نیست.")
@@ -619,12 +766,7 @@ object SpeechModelManager {
         }
     }
 
-    private fun verifyStructure(target: File, model: SpeechModel): Boolean =
-        when (model.engine) {
-            SpeechEngineType.VOSK ->
-                File(target, "am/final.mdl").exists() && File(target, "conf/model.conf").exists()
-            SpeechEngineType.SHERPA -> SHERPA_FILES.all { File(target, it).exists() }
-        }
+    private fun verifyStructure(target: File, model: SpeechModel): Boolean = hasStructure(target, model)
 
     private fun extractAsset(context: Context, assetName: String, target: File) {
         if (target.exists()) target.deleteRecursively()
