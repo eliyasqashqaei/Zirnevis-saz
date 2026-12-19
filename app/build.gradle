@@ -11,8 +11,8 @@ android {
         applicationId 'com.farsisub.app'
         minSdk 28
         targetSdk 34
-        versionCode 7
-        versionName '1.2.4'
+        versionCode 8
+        versionName '1.2.5'
 
         // Vosk ships native libraries for ARM and x86_64.
         ndk {
@@ -97,7 +97,7 @@ dependencies {
     // Real, on-device English -> Persian translation (model is downloaded once).
     implementation 'com.google.mlkit:translate:17.0.3'
 
-    // Second offline translation engine: M2M100 418M on ONNX Runtime (model downloaded once).
+    // Second offline translation engine: ONNX Runtime models (M2M100, Marian).
     // Must match the ONNX Runtime native library bundled with sherpa-onnx (1.27.x).
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'
 
