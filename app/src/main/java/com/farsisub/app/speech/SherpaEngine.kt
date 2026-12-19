@@ -28,14 +28,26 @@ class SherpaEngine(
     private var lastEmittedNormalized: String = ""
     private var lastEmittedAt: Long = 0L
 
+    /** Finds encoder.onnx (or encoder-epoch-....onnx from Sherpa release archives). */
+    private fun findOnnx(prefix: String): File? =
+        modelDir.listFiles()
+            ?.filter {
+                it.isFile && it.name.startsWith(prefix, ignoreCase = true) &&
+                    it.name.endsWith(".onnx", ignoreCase = true)
+            }
+            ?.sortedBy { it.name }
+            ?.firstOrNull()
+
     @Throws(Exception::class)
     override fun load() {
-        val encoder = File(modelDir, "encoder.onnx")
-        val decoder = File(modelDir, "decoder.onnx")
-        val joiner = File(modelDir, "joiner.onnx")
+        val encoder = findOnnx("encoder")
+        val decoder = findOnnx("decoder")
+        val joiner = findOnnx("joiner")
         val tokens = File(modelDir, "tokens.txt")
-        if (!encoder.exists() || !decoder.exists() || !joiner.exists() || !tokens.exists()) {
-            throw IllegalStateException("فایل‌های مدل Sherpa کامل نیستند.")
+        if (encoder == null || decoder == null || joiner == null || !tokens.exists()) {
+            throw IllegalStateException(
+                "فایل‌های مدل Sherpa کامل نیستند (encoder*.onnx، decoder*.onnx، joiner*.onnx و tokens.txt لازم است)."
+            )
         }
         val transducer = OnlineTransducerModelConfig(
             encoder = encoder.absolutePath,
