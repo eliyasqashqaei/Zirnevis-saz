@@ -236,7 +236,7 @@ class VideoFragment : Fragment(R.layout.fragment_video) {
             btnVideoGoModels.visibility = View.GONE
         }
         tvVideoTranslationSummary.text = if (prefs.translationMode == TranslationMode.OFFLINE) {
-            "روش ترجمه: آفلاین (ML Kit روی گوشی)"
+            "روش ترجمه: آفلاین (${prefs.selectedTranslationTitle} روی گوشی)"
         } else {
             "روش ترجمه: آنلاین — ${prefs.onlineProvider.title}"
         }
