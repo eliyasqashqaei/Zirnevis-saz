@@ -53,7 +53,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="دو موتور آفلاین دارید: Vosk و Sherpa-ONNX (Zipformer). مدل کوچک انگلیسی Vosk داخل APK است و مدل‌های بیشتر (Vosk برای زبان‌های مختلف و Sherpa-ONNX قوی‌تر برای انگلیسی، آلمانی و اسپانیایی) را از بخش «مدل‌ها» دانلود و انتخاب کنید."
+                    android:text="دو موتور آفلاین دارید: Vosk و Sherpa-ONNX (Zipformer). مدل کوچک انگلیسی Vosk داخل APK است و مدل‌های بیشتر (Vosk برای زبان‌های مختلف، Sherpa-ONNX قوی‌تر برای انگلیسی، آلمانی و اسپانیایی، و دو مدل فارسی Nava Nano و Shenava Rizeh) را از بخش «مدل‌ها» دانلود و با دکمهٔ «انتخاب مدل» انتخاب کنید."
                     android:textColor="@color/textSecondary"
                     android:textSize="14sp" />
 
@@ -105,7 +105,7 @@
                         android:id="@+id/rbOffline"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="آفلاین — ML Kit یا ONNX M2M100 روی گوشی (انتخاب موتور و دانلود مدل در بخش «مدل‌ها»)" />
+                        android:text="آفلاین — ML Kit یا مدل‌های ONNX روی گوشی (انتخاب و دانلود مدل در بخش «مدل‌ها»)" />
 
                     <RadioButton
                         android:id="@+id/rbOnline"
@@ -383,12 +383,57 @@
             </LinearLayout>
         </com.farsisub.app.ui.RgbBorderCardView>
 
+        <com.farsisub.app.ui.RgbBorderCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/surface"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp"
+            android:background="@drawable/bg_card_gradient">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="راهنمای گرفتن کلید API"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="کلید Gemini (رایگان):\n۱. به نشانی aistudio.google.com/apikey بروید و با حساب گوگل وارد شوید.\n۲. دکمهٔ «Create API key» را بزنید و کلید ساخته‌شده (با AIza شروع می‌شود) را کپی کنید.\n۳. در همین صفحه، سرویس آنلاین را روی «Gemini» بگذارید، کلید را در کادر «کلید Gemini» بچسبانید و «ذخیرهٔ تنظیمات سرویس» را بزنید.\n۴. برای آزمایش، در کادر «آزمایش ترجمه» یک جملهٔ انگلیسی بنویسید و «ترجمه کن» را بزنید.\n\nنکته: کلید فقط در حافظهٔ خصوصی همین گوشی ذخیره می‌شود و در سورس برنامه نیست. ساخت کلید در سطح رایگان انجام می‌شود و به کارت بانکی نیاز ندارد.\n\nMyMemory و Google: بدون کلید هستند؛ فقط انتخابشان کنید.\n\nLibreTranslate: به آدرس کامل سرور سازگار با LibreTranslate (که با https:// شروع شود، مثلاً https://your-server.example/translate) نیاز دارد. سرور رسمی libretranslate.com ممکن است کلید بخواهد؛ می‌توانید نسخهٔ خودمیزبان را روی سرور خودتان اجرا کنید و در صورت نیاز کلید سرور را در کادر «کلید API سرور» وارد کنید."
+                    android:textColor="@color/textSecondary"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOpenGeminiKeyPage"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="باز کردن صفحهٔ ساخت کلید Gemini"
+                    app:cornerRadius="12dp" />
+            </LinearLayout>
+        </com.farsisub.app.ui.RgbBorderCardView>
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:lineSpacingExtra="3dp"
-            android:text="حالت آفلاین به سرویس‌های Google Play روی گوشی نیاز دارد. در حالت آنلاین، متن تشخیص‌داده‌شده به سرویس انتخابی فرستاده می‌شود. هیچ کلید API در برنامه قرار ندارد؛ کلیدهای Gemini و LibreTranslate را خودتان وارد می‌کنید و فقط در حافظهٔ خصوصی برنامه روی همین گوشی ذخیره می‌شوند."
+            android:text="حالت آفلاین ML Kit به سرویس‌های Google Play روی گوشی نیاز دارد؛ مدل‌های ONNX (Marian و M2M100) بدون Google Play کار می‌کنند. در حالت آنلاین، متن تشخیص‌داده‌شده به سرویس انتخابی فرستاده می‌شود. هیچ کلید API در برنامه قرار ندارد؛ کلیدهای Gemini و LibreTranslate را خودتان وارد می‌کنید و فقط در حافظهٔ خصوصی برنامه روی همین گوشی ذخیره می‌شوند."
             android:textColor="@color/textSecondary"
             android:textSize="12sp" />
     </LinearLayout>
