@@ -83,7 +83,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:lineSpacingExtra="3dp"
-android:text="اگر دانلود داخل برنامه قطع شد، لینک مستقیم هر مدل را از کارت همان مدل کپی کنید و با ADM یا مرورگر دانلود کنید. سپس یکی از دو روش را انتخاب کنید: ۱) در کارت همان مدل دکمهٔ «انتخاب پوشه» را بزنید تا پوشهٔ مدل (یا فایل ZIP/TAR.BZ2) از حافظه به برنامه منتقل شود. ۲) پوشهٔ بازشدهٔ مدل را خودتان داخل پوشهٔ اصلی برنامه (مسیر زیر) بگذارید و دکمهٔ «خواندن از پوشهٔ اصلی» را بزنید تا برنامه مستقیم از همان پوشه بخواند و فضای اضافه اشغال نشود. نام پوشه یا فایل را تغییر ندهید."
+android:text="اگر دانلود داخل برنامه قطع شد، لینک هر مدل را از کارت همان مدل کپی کنید و با ADM یا مرورگر دانلود کنید. سپس یکی از سه روش را انتخاب کنید: ۱) در کارت همان مدل دکمهٔ «انتخاب پوشه» را بزنید تا پوشهٔ بازشدهٔ مدل (یا فایل ZIP/TAR.BZ2) از حافظه به پوشهٔ اصلی برنامه منتقل شود. ۲) پوشهٔ بازشدهٔ مدل را خودتان داخل پوشهٔ اصلی برنامه (مسیر زیر) بگذارید و در کارت همان مدل دکمهٔ «خواندن از پوشهٔ اصلی برنامه» را بزنید تا برنامه مستقیم از همان پوشه بخواند و فضای اضافه اشغال نشود. ۳) دکمهٔ «خواندن از پوشهٔ اصلی برنامه» پایین را بزنید تا همهٔ مدل‌های داخل پوشه پیدا شوند. برای مدل‌های Sherpa فایل‌های encoder*.onnx، decoder*.onnx، joiner*.onnx و tokens.txt لازم است."
                     android:textColor="@color/textSecondary"
                     android:textSize="12sp" />
 
@@ -143,7 +143,7 @@ android:text="اگر دانلود داخل برنامه قطع شد، لینک �
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:lineSpacingExtra="3dp"
-            android:text="مدل کوچک انگلیسی Vosk داخل APK است. مدل‌های Sherpa-ONNX (Zipformer Kroko) موتور جدیدتر و قوی‌تری هستند و روی گوشی‌های ۶۴ بیتی arm64 کار می‌کنند. هر کدام را جداگانه دانلود و انتخاب کنید؛ بعد از دانلود کاملاً آفلاین کار می‌کنند. دانلود بزرگ با DownloadManager اندروید انجام می‌شود و با رفتن به پس‌زمینه یا قفل شدن صفحه ادامه پیدا می‌کند."
+            android:text="مدل کوچک انگلیسی Vosk داخل APK است. مدل‌های Sherpa-ONNX (Zipformer) موتور جدیدتر و قوی‌تری هستند و روی گوشی‌های ۶۴ بیتی arm64 کار می‌کنند. دو مدل فارسی (Nava Nano و Shenava Rizeh) هم اضافه شده‌اند: اگر ویدئو یا گفتار فارسی دارید یکی از آن‌ها را انتخاب کنید؛ زیرنویس فارسی بدون ترجمه ساخته می‌شود. هر مدل را جداگانه دانلود و با دکمهٔ «انتخاب مدل» انتخاب کنید. بعد از دانلود کاملاً آفلاین کار می‌کند."
             android:textColor="@color/textSecondary"
             android:textSize="13sp" />
 
@@ -178,25 +178,23 @@ android:text="اگر دانلود داخل برنامه قطع شد، لینک �
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
-                <RadioGroup
-                    android:id="@+id/rgOfflineEngine"
+                <TextView
+                    android:id="@+id/tvSelectedTranslationModel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:orientation="vertical">
+                    android:layout_marginTop="6dp"
+                    android:textColor="@color/primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-                    <RadioButton
-                        android:id="@+id/rbEngineMlkit"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="ML Kit (سبک، همهٔ گوشی‌ها، حدود ۳۰ مگابایت برای هر زبان)" />
-
-                    <RadioButton
-                        android:id="@+id/rbEngineOnnx"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="ONNX (M2M100) — یک مدل برای همهٔ زبان‌ها، حدود ۶۳۵ مگابایت، بدون نیاز به Google Play" />
-                </RadioGroup>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="فقط یک مدل ترجمه در هر لحظه انتخاب می‌شود. روی کارت هر مدل دکمهٔ «انتخاب مدل» را بزنید تا مدل قبلی (ML Kit یا مدل ONNX دیگر) از حالت انتخاب خارج شود."
+                    android:textColor="@color/textSecondary"
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/tvOfflineEngineNote"
@@ -237,7 +235,7 @@ android:text="اگر دانلود داخل برنامه قطع شد، لینک �
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="مدل ترجمهٔ آفلاین ONNX (M2M100)"
+            android:text="مدل‌های ترجمهٔ آفلاین ONNX (روی گوشی، بدون Google Play)"
             android:textColor="@color/textPrimary"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -287,7 +285,7 @@ android:text="اگر دانلود داخل برنامه قطع شد، لینک �
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="MyMemory و Google بدون کلید کار می‌کنند. Gemini با کلید رایگان شخصی شما کار می‌کند و LibreTranslate به آدرس سرور سازگار با HTTPS نیاز دارد. کلیدها فقط در حافظهٔ خصوصی همین گوشی ذخیره می‌شوند و در سورس برنامه وجود ندارند. انتخاب سرویس و وارد کردن کلید در بخش «موتور» انجام می‌شود."
+                    android:text="MyMemory و Google بدون کلید کار می‌کنند. Gemini با کلید رایگان شخصی شما کار می‌کند و LibreTranslate به آدرس سرور سازگار با HTTPS نیاز دارد. کلیدها فقط در حافظهٔ خصوصی همین گوشی ذخیره می‌شوند و در سورس برنامه وجود ندارند. انتخاب سرویس، وارد کردن کلید و راهنمای قدم‌به‌قدم گرفتن کلید Gemini در بخش «موتور» قرار دارد."
                     android:textColor="@color/textSecondary"
                     android:textSize="13sp" />
             </LinearLayout>
