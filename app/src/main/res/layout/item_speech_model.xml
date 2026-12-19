@@ -116,7 +116,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
-                android:text="انتخاب"
+                android:text="انتخاب مدل"
                 android:visibility="gone"
                 app:cornerRadius="10dp" />
 
@@ -142,5 +142,16 @@
                 android:visibility="gone"
                 app:cornerRadius="10dp" />
         </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnModelMainFolder"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:minWidth="0dp"
+            android:text="خواندن از پوشهٔ اصلی برنامه (بدون کپی)"
+            android:textSize="12sp"
+            app:cornerRadius="10dp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
