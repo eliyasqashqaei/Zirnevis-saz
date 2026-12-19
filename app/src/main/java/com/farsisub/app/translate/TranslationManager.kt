@@ -63,9 +63,8 @@ class TranslationException(
 /**
  * Source-language -> Persian translation.
  *
- * OFFLINE: ML Kit on-device translation. A model is downloaded once per source language
- * (about 30 MB) and then runs without internet on the device. The second offline engine
- * is ONNX (M2M100), a single multilingual model for all supported languages.
+ * OFFLINE: ML Kit on-device translation (one model per source language) or an ONNX
+ * model selected from the models screen (Marian en-fa or multilingual M2M100).
  *
  * ONLINE: a selected provider is tried first, with quick fallbacks between the keyless
  * services. Supported providers: MyMemory (no key), Google public endpoint (no key),
@@ -92,6 +91,8 @@ class TranslationManager(context: Context) {
     ): Result<String> {
         val clean = text.trim()
         if (clean.isEmpty()) return Result.success("")
+        // Persian speech needs no translation; the target language is Persian too.
+        if (sourceLang == "fa") return Result.success(clean)
         val cacheKey = cacheKey(clean, mode, sourceLang, provider)
         synchronized(cacheLock) { cache[cacheKey] }?.let { return Result.success(it) }
 
@@ -124,12 +125,19 @@ class TranslationManager(context: Context) {
         return "${mode.name}|$providerPart|$sourceLang|$normalized"
     }
 
+    /** Downloads the offline model for the currently selected offline engine. */
     suspend fun downloadOfflineModel(sourceLang: String = "en"): Result<Unit> {
         if (prefs.offlineTranslationEngine == OfflineTranslationEngine.ONNX) {
-            val result = OnnxTranslator.downloadModel(appContext) { _, _, _ -> }
-            if (result.isSuccess) prefs.onnxModelDownloaded = true
+            val model = OnnxModels.byId(prefs.selectedOnnxModelId)
+            val result = OnnxTranslator.downloadModel(appContext, model) { _, _, _ -> }
+            if (result.isSuccess) prefs.setOnnxModelDownloaded(model.id, true)
             return result
         }
+        return downloadMlkitModel(sourceLang)
+    }
+
+    /** Downloads the ML Kit model for one source language (always ML Kit, even if ONNX is selected). */
+    suspend fun downloadMlkitModel(sourceLang: String = "en"): Result<Unit> {
         return try {
             offlineMutex.withLock {
                 translator(sourceLang).downloadModelIfNeeded(DownloadConditions.Builder().build()).awaitTask()
@@ -172,7 +180,8 @@ class TranslationManager(context: Context) {
 
     private suspend fun translateOffline(text: String, sourceLang: String): Result<String> {
         if (prefs.offlineTranslationEngine == OfflineTranslationEngine.ONNX) {
-            return OnnxTranslator.translate(appContext, text, sourceLang)
+            val model = OnnxModels.byId(prefs.selectedOnnxModelId)
+            return OnnxTranslator.translate(appContext, text, sourceLang, model)
         }
         return try {
             val output = offlineMutex.withLock {
@@ -583,7 +592,7 @@ class TranslationManager(context: Context) {
             connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = readTimeoutMs
             connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", "FarsiSub/1.1 (Android)")
+            connection.setRequestProperty("User-Agent", "FarsiSub/1.2 (Android)")
             connection.setRequestProperty("Accept", "application/json")
             for ((key, value) in headers) connection.setRequestProperty(key, value)
             if (body != null) {
