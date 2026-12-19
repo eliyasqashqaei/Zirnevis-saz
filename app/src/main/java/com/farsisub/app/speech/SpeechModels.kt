@@ -12,6 +12,12 @@ enum class SpeechEngineType(val title: String) {
     SHERPA("Sherpa-ONNX (Zipformer)")
 }
 
+/**
+ * One remote file of a multi-file model (for example a Hugging Face repository).
+ * [name] is the file name inside the model folder after download.
+ */
+data class RemoteFile(val url: String, val name: String, val bytes: Long)
+
 /** Metadata for one offline speech-recognition model. */
 data class SpeechModel(
     val id: String,
@@ -23,18 +29,26 @@ data class SpeechModel(
     val assetName: String? = null,
     val engine: SpeechEngineType = SpeechEngineType.VOSK,
     val archiveName: String? = null,
-    val modelType: String? = null
+    val modelType: String? = null,
+    /** Files downloaded one by one (used by Hugging Face models). Empty for archive models. */
+    val files: List<RemoteFile> = emptyList(),
+    /** Model web page shown to the user when there is no single archive link. */
+    val pageUrl: String? = null,
+    /** Extra folder/file name hints used when the user places a folder in the main folder. */
+    val matchHints: List<String> = emptyList()
 ) {
     val isBundled: Boolean get() = assetName != null
 
     /** Direct download address shown to the user and opened by ADM or a browser. */
     val downloadUrl: String?
-        get() = url ?: if (assetName != null) "https://alphacephei.com/vosk/models/" + "vosk-model-small-en-us-0.15.zip" else null
+        get() = url ?: pageUrl
+            ?: if (assetName != null) "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip" else null
 
     /** File name expected in the shared import folder. */
     val archiveFileName: String
         get() = archiveName ?: url?.substringAfterLast('/')
-        ?: "vosk-model-small-en-us-0.15.zip"
+            ?: pageUrl?.trimEnd('/')?.substringAfterLast('/')
+            ?: "vosk-model-small-en-us-0.15.zip"
 }
 
 object SpeechModels {
@@ -43,6 +57,7 @@ object SpeechModels {
     private const val SHERPA_BASE_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
 
     val languages: List<SpeechLanguage> = listOf(
+        SpeechLanguage("fa", "فارسی", "Persian"),
         SpeechLanguage("en", "انگلیسی", "English"),
         SpeechLanguage("de", "آلمانی", "German"),
         SpeechLanguage("es", "اسپانیایی", "Spanish"),
@@ -52,6 +67,47 @@ object SpeechModels {
     )
 
     val all: List<SpeechModel> = listOf(
+        // ---------------------------------------------------------- Persian (Persian -> Persian)
+        SpeechModel(
+            id = "fa-nava-nano",
+            languageCode = "fa",
+            title = "فارسی — Nava Nano v1 (Sherpa-ONNX، زنده و سریع)",
+            description = "مدل جدید و سبک تشخیص گفتار فارسی (حدود ۷۳ مگابایت) که روی گوشی و بدون اینترنت کار می‌کند. " +
+                "برای زیرنویس فارسی ویدئوها یا تبدیل گفتار فارسی به متن مناسب است. زیرنویس این مدل به فارسی است و ترجمه‌ای لازم نیست.",
+            sizeLabel = "حدود ۷۳ مگابایت",
+            url = null,
+            engine = SpeechEngineType.SHERPA,
+            archiveName = "nava-nano",
+            modelType = "zipformer2",
+            files = listOf(
+                RemoteFile("https://huggingface.co/Nimruz/Nava-Nano-v1/resolve/main/q8/encoder.int8.onnx", "encoder.onnx", 70_489_381L),
+                RemoteFile("https://huggingface.co/Nimruz/Nava-Nano-v1/resolve/main/q8/decoder.int8.onnx", "decoder.onnx", 1_333_331L),
+                RemoteFile("https://huggingface.co/Nimruz/Nava-Nano-v1/resolve/main/q8/joiner.int8.onnx", "joiner.onnx", 1_058_251L),
+                RemoteFile("https://huggingface.co/Nimruz/Nava-Nano-v1/resolve/main/q8/tokens.txt", "tokens.txt", 29_118L)
+            ),
+            pageUrl = "https://huggingface.co/Nimruz/Nava-Nano-v1",
+            matchHints = listOf("nava-nano", "nava_nano", "navanano")
+        ),
+        SpeechModel(
+            id = "fa-rizeh",
+            languageCode = "fa",
+            title = "فارسی — Shenava Rizeh v1.6 (Sherpa-ONNX، سبک و دقیق)",
+            description = "مدل ۶۰ میلیون پارامتری Zipformer2 مخصوص فارسی با حجم حدود ۶۵ مگابایت. روی گوشی‌های معمولی سریع است و " +
+                "برای گفتار روزمره و ویدئوهای فارسی دقت خوبی دارد. زیرنویس این مدل به فارسی است و ترجمه‌ای لازم نیست.",
+            sizeLabel = "حدود ۶۵ مگابایت",
+            url = null,
+            engine = SpeechEngineType.SHERPA,
+            archiveName = "shenava-rizeh-streaming",
+            modelType = "zipformer2",
+            files = listOf(
+                RemoteFile("https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx/resolve/main/streaming/encoder.int8.onnx", "encoder.onnx", 62_559_650L),
+                RemoteFile("https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx/resolve/main/decoder.int8.onnx", "decoder.onnx", 1_349_262L),
+                RemoteFile("https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx/resolve/main/joiner.int8.onnx", "joiner.onnx", 1_074_556L),
+                RemoteFile("https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx/resolve/main/tokens.txt", "tokens.txt", 24_255L)
+            ),
+            pageUrl = "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx",
+            matchHints = listOf("shenava-rizeh", "shenava_rizeh", "rizeh", "shenava")
+        ),
         SpeechModel(
             id = "en-small",
             languageCode = "en",
