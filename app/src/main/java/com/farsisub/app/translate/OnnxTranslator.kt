@@ -25,94 +25,80 @@ import java.nio.LongBuffer
 import java.text.Normalizer
 
 /**
- * Offline multilingual translation with the M2M100 418M model running on ONNX Runtime.
+ * Offline translation with ONNX Runtime on the phone.
  *
- * One quantized model (encoder + decoder, about 635 MB) translates English, German,
- * Spanish, Turkish, Japanese and Korean to Persian fully on the phone. The files are
- * downloaded once into the app's external files folder. There is no dependency on
- * Google Play services.
+ * All supported models (M2M100 418M, Marian en->fa) share the same ONNX graph layout:
+ * encoder(input_ids, attention_mask) -> last_hidden_state, decoder(input_ids,
+ * encoder_hidden_states, encoder_attention_mask) -> logits. Only the tokenizer, the
+ * vocabulary size and the decoder start tokens differ; they come from [OnnxTranslationModel].
+ * Model files are downloaded once into the app's external files folder. There is no
+ * dependency on Google Play services.
  */
 object OnnxTranslator {
     private const val TAG = "OnnxTranslator"
-    private const val BASE_URL = "https://huggingface.co/Xenova/m2m100_418M/resolve/main/"
-    private const val EOS = 2L
-    private const val PAD = 1L
-    private const val UNK = 3L
-    private const val D_MODEL = 1024L
-    private const val VOCAB_SIZE = 128112
     private const val MAX_NEW_TOKENS = 128
     private const val MAX_SOURCE_TOKENS = 120
-    private const val TARGET_LANG_TOKEN = "__fa__"
     private const val READY_FILE = ".ready"
-
-    private val SUPPORTED_LANGUAGES = setOf("en", "de", "es", "tr", "ja", "ko")
-
-    private data class ModelFile(val urlPath: String, val name: String, val bytes: Long)
-
-    private val FILES = listOf(
-        ModelFile("onnx/encoder_model_quantized.onnx", "encoder.onnx", 287_856_370L),
-        ModelFile("onnx/decoder_model_quantized.onnx", "decoder.onnx", 339_181_945L),
-        ModelFile("tokenizer.json", "tokenizer.json", 7_988_527L)
-    )
-    private val TOTAL_BYTES = FILES.sumOf { it.bytes }
 
     private val mutex = Mutex()
 
     @Volatile
-    private var cachedTokenizer: M2mTokenizer? = null
+    private var cachedTokenizer: BpeTokenizer? = null
 
     @Volatile
     private var cachedTokenizerPath: String? = null
 
-    fun modelDir(context: Context): File {
+    fun modelDir(context: Context, model: OnnxTranslationModel): File {
         val appContext = context.applicationContext
         val base = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: appContext.filesDir
-        return File(File(base, "FarsiSub"), "onnx-m2m100")
+        return File(File(base, "FarsiSub"), model.folderName)
     }
 
-    fun isReady(context: Context): Boolean {
-        val dir = modelDir(context)
+    fun isReady(context: Context, model: OnnxTranslationModel): Boolean {
+        val dir = modelDir(context, model)
         if (!File(dir, READY_FILE).exists()) return false
-        return FILES.all { file ->
+        return model.files.all { file ->
             val f = File(dir, file.name)
             f.isFile && f.length() >= minBytes(file)
         }
     }
 
-    fun deleteModel(context: Context) {
-        val dir = modelDir(context)
+    fun deleteModel(context: Context, model: OnnxTranslationModel) {
+        val dir = modelDir(context, model)
         runCatching { dir.deleteRecursively() }
         cachedTokenizer = null
         cachedTokenizerPath = null
     }
 
-    private fun minBytes(file: ModelFile): Long = file.bytes * 9 / 10
+    private fun minBytes(file: OnnxModelFile): Long = file.bytes * 9 / 10
 
     suspend fun downloadModel(
         context: Context,
+        model: OnnxTranslationModel,
         onProgress: (downloadedBytes: Long, totalBytes: Long, percent: Int) -> Unit
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val appContext = context.applicationContext
-            val dir = modelDir(appContext)
+            val dir = modelDir(appContext, model)
             if (!dir.exists() && !dir.mkdirs()) {
                 throw IOException("امکان ساخت پوشهٔ مدل ONNX نیست.")
             }
             val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
                 ?: throw IOException("سرویس دانلود اندروید در دسترس نیست.")
 
-            val remaining = FILES.sumOf { file ->
+            val totalBytes = model.totalBytes
+            val remaining = model.files.sumOf { file ->
                 val dest = File(dir, file.name)
                 if (dest.isFile && dest.length() >= minBytes(file)) 0L else file.bytes
             }
             val free = runCatching { StatFs(dir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
             if (free < remaining + 64L * 1024 * 1024) {
                 val needed = (remaining + 64L * 1024 * 1024) / (1024 * 1024)
-                throw IOException("فضای حافظه کافی نیست. برای مدل ONNX حدود $needed مگابایت فضای خالی لازم است.")
+                throw IOException("فضای حافظه کافی نیست. برای مدل ${model.shortTitle} حدود $needed مگابایت فضای خالی لازم است.")
             }
 
             var completedBefore = 0L
-            for (file in FILES) {
+            for (file in model.files) {
                 val dest = File(dir, file.name)
                 if (dest.isFile && dest.length() >= minBytes(file)) {
                     completedBefore += file.bytes
@@ -120,8 +106,8 @@ object OnnxTranslator {
                 }
                 runCatching { dest.delete() }
 
-                val request = DownloadManager.Request(Uri.parse(BASE_URL + file.urlPath)).apply {
-                    setTitle("FarsiSub — مدل ترجمهٔ ONNX")
+                val request = DownloadManager.Request(Uri.parse(model.baseUrl + file.urlPath)).apply {
+                    setTitle("FarsiSub — مدل ترجمهٔ ${model.shortTitle}")
                     setDescription("دانلود ${file.name}")
                     setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     setAllowedOverMetered(true)
@@ -129,7 +115,7 @@ object OnnxTranslator {
                     setDestinationInExternalFilesDir(
                         appContext,
                         Environment.DIRECTORY_DOWNLOADS,
-                        "FarsiSub/onnx-m2m100/${file.name}"
+                        "FarsiSub/${model.folderName}/${file.name}"
                     )
                 }
                 val id = try {
@@ -153,8 +139,8 @@ object OnnxTranslator {
                     if (status == -1) throw IOException("وضعیت دانلود پیدا نشد.")
                     if (status == DownloadManager.STATUS_SUCCESSFUL) {
                         val overall = completedBefore + downloaded.coerceAtLeast(dest.length())
-                        val pct = ((overall * 100L) / TOTAL_BYTES).toInt().coerceIn(0, 100)
-                        runCatching { onProgress(overall, TOTAL_BYTES, pct) }
+                        val pct = ((overall * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                        runCatching { onProgress(overall, totalBytes, pct) }
                         break
                     }
                     if (status == DownloadManager.STATUS_FAILED) {
@@ -162,10 +148,10 @@ object OnnxTranslator {
                         throw IOException("دانلود ${file.name} ناموفق بود: $reason")
                     }
                     val overall = completedBefore + downloaded
-                    val pct = ((overall * 100L) / TOTAL_BYTES).toInt().coerceIn(0, 100)
+                    val pct = ((overall * 100L) / totalBytes).toInt().coerceIn(0, 100)
                     if (pct != lastPercent) {
                         lastPercent = pct
-                        runCatching { onProgress(overall, TOTAL_BYTES, pct) }
+                        runCatching { onProgress(overall, totalBytes, pct) }
                     }
                     delay(500)
                 }
@@ -207,33 +193,40 @@ object OnnxTranslator {
         }
     }
 
-    suspend fun translate(context: Context, text: String, sourceLang: String): Result<String> {
+    suspend fun translate(
+        context: Context,
+        text: String,
+        sourceLang: String,
+        model: OnnxTranslationModel
+    ): Result<String> {
         val clean = text.trim()
         if (clean.isEmpty()) return Result.success("")
-        if (!SUPPORTED_LANGUAGES.contains(sourceLang)) {
+        if (!model.supports(sourceLang)) {
             return Result.failure(
                 TranslationException(
                     TranslationErrorKind.MODEL,
-                    "زبان ${SpeechModels.persianName(sourceLang)} برای موتور ONNX پشتیبانی نمی‌شود. ML Kit یا حالت آنلاین را انتخاب کنید."
+                    "مدل «${model.shortTitle}» زبان ${SpeechModels.persianName(sourceLang)} را پشتیبانی نمی‌کند. " +
+                        "در بخش «مدل‌ها» مدل مناسبی را انتخاب یا دانلود کنید (مثلاً M2M100 چندزبانه)."
                 )
             )
         }
         val appContext = context.applicationContext
-        if (!isReady(appContext)) {
+        if (!isReady(appContext, model)) {
             return Result.failure(
                 TranslationException(
                     TranslationErrorKind.MODEL,
-                    "مدل ترجمهٔ ONNX دانلود نشده است. از بخش «مدل‌ها» مدل ONNX را دانلود کنید یا ML Kit را انتخاب کنید."
+                    "مدل ترجمهٔ ${model.shortTitle} دانلود نشده است. از بخش «مدل‌ها» آن را دانلود کنید " +
+                        "یا مدل دیگری را انتخاب کنید."
                 )
             )
         }
         return mutex.withLock {
             withContext(Dispatchers.IO) {
                 try {
-                    val dir = modelDir(appContext)
-                    val tokenizer = tokenizer(appContext)
+                    val dir = modelDir(appContext, model)
+                    val tokenizer = tokenizer(model, dir)
                     val sourceIds = tokenizer.encode(clean, sourceLang)
-                    val output = runInference(dir, tokenizer, sourceIds)
+                    val output = runInference(dir, model, tokenizer, sourceIds)
                     val translated = output.trim()
                     if (translated.isBlank()) {
                         Result.failure(
@@ -250,11 +243,11 @@ object OnnxTranslator {
                     Result.failure(
                         TranslationException(
                             TranslationErrorKind.MODEL,
-                            "حافظهٔ گوشی برای اجرای مدل ONNX کافی نیست. موتور ML Kit را امتحان کنید."
+                            "حافظهٔ گوشی برای اجرای مدل ${model.shortTitle} کافی نیست. مدل سبک‌تر Marian یا ML Kit را امتحان کنید."
                         )
                     )
                 } catch (t: Throwable) {
-                    Log.w(TAG, "translate failed for $sourceLang", t)
+                    Log.w(TAG, "translate failed for $sourceLang (${model.id})", t)
                     Result.failure(
                         TranslationException(
                             TranslationErrorKind.MODEL,
@@ -300,7 +293,12 @@ object OnnxTranslator {
         }
     }
 
-    private fun runInference(dir: File, tokenizer: M2mTokenizer, sourceIds: LongArray): String {
+    private fun runInference(
+        dir: File,
+        model: OnnxTranslationModel,
+        tokenizer: BpeTokenizer,
+        sourceIds: LongArray
+    ): String {
         val env = OrtEnvironment.getEnvironment()
         val options = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(2)
@@ -311,15 +309,14 @@ object OnnxTranslator {
         val seqLen = sourceIds.size.toLong()
 
         val decoderInput = ArrayList<Long>()
-        decoderInput.add(EOS)
-        decoderInput.add((tokenizer.langId(TARGET_LANG_TOKEN) ?: 128025).toLong())
+        decoderInput.addAll(tokenizer.decoderStartIds())
         val maxNew = minOf(MAX_NEW_TOKENS, sourceIds.size * 3 + 10)
         val encoderMask = LongArray(sourceIds.size) { 1L }
         val outputIds = ArrayList<Int>()
 
         val decoderSession = env.createSession(File(dir, "decoder.onnx").absolutePath, options)
         try {
-            val hidden = OnnxTensor.createTensor(env, hiddenBuffer, longArrayOf(1, seqLen, D_MODEL))
+            val hidden = OnnxTensor.createTensor(env, hiddenBuffer, longArrayOf(1, seqLen, model.hiddenSize))
             val mask = OnnxTensor.createTensor(env, LongBuffer.wrap(encoderMask), longArrayOf(1, seqLen))
             try {
                 for (step in 0 until maxNew) {
@@ -342,10 +339,10 @@ object OnnxTranslator {
                             val tensor = out.get("logits").orElse(null) as? OnnxTensor
                                 ?: throw IOException("خروجی decoder پیدا نشد.")
                             val logits = tensor.floatBuffer
-                            val offset = (current.size - 1) * VOCAB_SIZE
+                            val offset = (current.size - 1) * model.vocabSize
                             var bestId = -1
                             var bestScore = Float.NEGATIVE_INFINITY
-                            for (i in 0 until VOCAB_SIZE) {
+                            for (i in 0 until model.vocabSize) {
                                 val score = logits.get(offset + i)
                                 if (score > bestScore) {
                                     bestScore = score
@@ -357,8 +354,8 @@ object OnnxTranslator {
                     }
                     if (next < 0) break
                     val nextId = next.toLong()
-                    if (nextId == EOS || nextId == PAD) break
-                    if (nextId != UNK) outputIds.add(next)
+                    if (nextId == model.eosId || nextId == model.padId) break
+                    if (nextId != model.unkId) outputIds.add(next)
                     decoderInput.add(nextId)
                 }
             } finally {
@@ -371,11 +368,11 @@ object OnnxTranslator {
         return tokenizer.decode(outputIds)
     }
 
-    private fun tokenizer(context: Context): M2mTokenizer {
-        val file = File(modelDir(context), "tokenizer.json")
+    private fun tokenizer(model: OnnxTranslationModel, dir: File): BpeTokenizer {
+        val file = File(dir, model.tokenizerFile)
         val cached = cachedTokenizer
         if (cached != null && cachedTokenizerPath == file.absolutePath) return cached
-        val loaded = M2mTokenizer.load(file)
+        val loaded = BpeTokenizer.load(file, model)
         cachedTokenizer = loaded
         cachedTokenizerPath = file.absolutePath
         return loaded
@@ -389,27 +386,34 @@ object OnnxTranslator {
         }
     }
 
-    /** Minimal tokenizer for the M2M100 tokenizer.json (BPE with SentencePiece-style metaspace). */
-    private class M2mTokenizer(
+    /**
+     * BPE tokenizer for HuggingFace tokenizer.json files that use the SentencePiece
+     * metaspace (▁) convention. Works for the M2M100, Marian and NLLB tokenizers:
+     * merges can be written either as "a b" strings or as ["a", "b"] pairs.
+     */
+    private class BpeTokenizer(
         private val vocab: HashMap<String, Int>,
         private val id2tok: Array<String?>,
-        private val mergeRanks: HashMap<String, Int>
+        private val mergeRanks: HashMap<String, Int>,
+        private val model: OnnxTranslationModel
     ) {
-        private val eosId = vocab["</s>"] ?: 2
-        private val unkId = vocab["<unk>"] ?: 3
-
-        fun langId(token: String): Int? = vocab[token]
+        private val eosId = model.eosId.toInt()
+        private val padId = model.padId.toInt()
+        private val unkId = model.unkId.toInt()
+        private val langTokenRegex = Regex("^[a-z]{3}_[A-Z][a-z]{3}$")
 
         fun encode(text: String, sourceLang: String): LongArray {
             val normalized = normalize(text)
             val ids = ArrayList<Int>()
-            ids.add(vocab["__${sourceLang}__"] ?: vocab["__en__"] ?: 128022)
+            val sourceToken = model.sourceLangTokens[sourceLang]
+            if (sourceToken != null) {
+                vocab[sourceToken]?.let { ids.add(it) }
+            }
             var count = 0
             if (normalized.isNotEmpty()) {
                 for (word in normalized.split(' ')) {
                     if (word.isEmpty()) continue
-                    val wordWithMarker = "\u2581$word"
-                    val pieces = bpe(wordWithMarker)
+                    val pieces = bpe("\u2581$word")
                     for (piece in pieces) {
                         ids.add(vocab[piece] ?: unkId)
                         count++
@@ -420,6 +424,17 @@ object OnnxTranslator {
             }
             ids.add(eosId)
             return LongArray(ids.size) { ids[it].toLong() }
+        }
+
+        /** Decoder input starts with the model start token and then the target language token. */
+        fun decoderStartIds(): List<Long> {
+            val start = ArrayList<Long>()
+            start.add(model.decoderStartTokenId)
+            val targetToken = model.targetLangToken
+            if (targetToken != null) {
+                vocab[targetToken]?.let { start.add(it.toLong()) }
+            }
+            return start
         }
 
         private fun bpe(word: String): List<String> {
@@ -446,10 +461,11 @@ object OnnxTranslator {
         fun decode(ids: List<Int>): String {
             val sb = StringBuilder()
             for (id in ids) {
-                if (id == eosId) break
+                if (id == eosId || id == padId) break
                 val token = id2tok.getOrNull(id) ?: continue
                 if (token.startsWith("__") && token.endsWith("__")) continue
                 if (token.length > 2 && token.startsWith("<") && token.endsWith(">")) continue
+                if (langTokenRegex.matches(token)) continue
                 sb.append(token)
             }
             return sb.toString()
@@ -467,19 +483,19 @@ object OnnxTranslator {
         }
 
         companion object {
-            fun load(file: File): M2mTokenizer {
+            fun load(file: File, model: OnnxTranslationModel): BpeTokenizer {
                 if (!file.isFile) throw IOException("فایل توکنایزر ONNX پیدا نشد.")
                 val text = file.readText()
+                val n = text.length
                 val modelIdx = text.indexOf("\"model\"").let { if (it < 0) 0 else it }
-                val vocab = HashMap<String, Int>(200_000)
-                var maxId = 0
 
                 val vocabKey = text.indexOf("\"vocab\"", modelIdx)
                 if (vocabKey < 0) throw IOException("ساختار فایل توکنایزر ONNX معتبر نیست (vocab پیدا نشد).")
                 var i = text.indexOf('{', vocabKey)
                 if (i < 0) throw IOException("ساختار فایل توکنایزر ONNX معتبر نیست.")
                 i++
-                val n = text.length
+                val vocab = HashMap<String, Int>(300_000)
+                var maxId = 0
                 while (i < n) {
                     while (i < n && (text[i].isWhitespace() || text[i] == ',')) i++
                     if (i >= n || text[i] == '}') break
@@ -487,20 +503,8 @@ object OnnxTranslator {
                         i++
                         continue
                     }
-                    val key = StringBuilder()
-                    i++
-                    while (i < n && text[i] != '"') {
-                        val c = text[i]
-                        if (c == '\\' && i + 1 < n) {
-                            i++
-                            key.append(unescape(text, i))
-                            if (text[i] == 'u') i += 4
-                        } else {
-                            key.append(c)
-                        }
-                        i++
-                    }
-                    i++
+                    val (key, afterKey) = readJsonString(text, i, n)
+                    i = afterKey
                     while (i < n && text[i] != ':') i++
                     i++
                     while (i < n && text[i].isWhitespace()) i++
@@ -509,7 +513,7 @@ object OnnxTranslator {
                         value = value * 10 + (text[i] - '0')
                         i++
                     }
-                    vocab[key.toString()] = value
+                    vocab[key] = value
                     if (value > maxId) maxId = value
                 }
 
@@ -518,7 +522,7 @@ object OnnxTranslator {
                     if (v in 0..maxId && id2tok[v] == null) id2tok[v] = k
                 }
 
-                val mergeRanks = HashMap<String, Int>(300_000)
+                val mergeRanks = HashMap<String, Int>(600_000)
                 val mergesKey = text.indexOf("\"merges\"", modelIdx)
                 if (mergesKey < 0) throw IOException("ساختار فایل توکنایزر ONNX معتبر نیست (merges پیدا نشد).")
                 i = text.indexOf('[', mergesKey)
@@ -528,53 +532,84 @@ object OnnxTranslator {
                 while (i < n) {
                     while (i < n && (text[i].isWhitespace() || text[i] == ',')) i++
                     if (i >= n || text[i] == ']') break
-                    if (text[i] != '"') {
+                    if (text[i] == '"') {
+                        val (merge, next) = readJsonString(text, i, n)
+                        i = next
+                        val sp = merge.indexOf(' ')
+                        if (sp > 0 && sp < merge.length - 1) {
+                            registerMerge(mergeRanks, vocab, merge.substring(0, sp), merge.substring(sp + 1), rank++)
+                        }
+                    } else if (text[i] == '[') {
                         i++
-                        continue
-                    }
-                    val merge = StringBuilder()
-                    i++
-                    while (i < n && text[i] != '"') {
-                        val c = text[i]
-                        if (c == '\\' && i + 1 < n) {
+                        while (i < n && text[i].isWhitespace()) i++
+                        if (i >= n || text[i] != '"') {
+                            while (i < n && text[i] != ']') i++
                             i++
-                            merge.append(unescape(text, i))
-                            if (text[i] == 'u') i += 4
-                        } else {
-                            merge.append(c)
+                            continue
                         }
+                        val (a, afterA) = readJsonString(text, i, n)
+                        i = afterA
+                        while (i < n && (text[i].isWhitespace() || text[i] == ',')) i++
+                        if (i >= n || text[i] != '"') {
+                            while (i < n && text[i] != ']') i++
+                            i++
+                            continue
+                        }
+                        val (b, afterB) = readJsonString(text, i, n)
+                        i = afterB
+                        while (i < n && text[i] != ']') i++
+                        if (i < n) i++
+                        if (a.isNotEmpty() && b.isNotEmpty()) {
+                            registerMerge(mergeRanks, vocab, a, b, rank++)
+                        }
+                    } else {
                         i++
-                    }
-                    i++
-                    val m = merge.toString()
-                    val sp = m.indexOf(' ')
-                    if (sp > 0 && sp < m.length - 1) {
-                        val a = m.substring(0, sp)
-                        val b = m.substring(sp + 1)
-                        if (vocab.containsKey(a + b)) {
-                            mergeRanks[a + '\u0001' + b] = rank++
-                        }
                     }
                 }
-                return M2mTokenizer(vocab, id2tok, mergeRanks)
+                return BpeTokenizer(vocab, id2tok, mergeRanks, model)
             }
 
-            private fun unescape(text: String, index: Int): Char {
-                val e = text[index]
-                return when (e) {
-                    'n' -> '\n'
-                    't' -> '\t'
-                    'r' -> '\r'
-                    'b' -> '\b'
-                    'f' -> '\u000C'
-                    'u' -> {
-                        val code = if (index + 4 < text.length) {
-                            text.substring(index + 1, index + 5).toIntOrNull(16)
-                        } else null
-                        code?.toChar() ?: 'u'
+            private fun registerMerge(
+                mergeRanks: HashMap<String, Int>,
+                vocab: HashMap<String, Int>,
+                a: String,
+                b: String,
+                rank: Int
+            ) {
+                if (!vocab.containsKey(a + b)) return
+                val key = a + '\u0001' + b
+                if (!mergeRanks.containsKey(key)) mergeRanks[key] = rank
+            }
+
+            private fun readJsonString(text: String, start: Int, n: Int): Pair<String, Int> {
+                val sb = StringBuilder()
+                var i = start + 1
+                while (i < n && text[i] != '"') {
+                    val c = text[i]
+                    if (c == '\\' && i + 1 < n) {
+                        i++
+                        val e = text[i]
+                        when (e) {
+                            'n' -> sb.append('\n')
+                            't' -> sb.append('\t')
+                            'r' -> sb.append('\r')
+                            'b' -> sb.append('\b')
+                            'f' -> sb.append('\u000C')
+                            'u' -> {
+                                val code = if (i + 4 < n) {
+                                    text.substring(i + 1, i + 5).toIntOrNull(16)
+                                } else null
+                                sb.append(code?.toChar() ?: 'u')
+                                if (code != null) i += 4
+                            }
+                            else -> sb.append(e)
+                        }
+                    } else {
+                        sb.append(c)
                     }
-                    else -> e
+                    i++
                 }
+                return sb.toString() to (i + 1)
             }
         }
     }
