@@ -3,6 +3,9 @@ package com.farsisub.app.video
 import android.content.Context
 import android.net.Uri
 import com.farsisub.app.Prefs
+import com.farsisub.app.speech.SherpaEngine
+import com.farsisub.app.speech.SpeechEngine
+import com.farsisub.app.speech.SpeechEngineType
 import com.farsisub.app.speech.SpeechModel
 import com.farsisub.app.speech.SpeechModelManager
 import com.farsisub.app.speech.SpeechModelMissingException
@@ -26,7 +29,7 @@ data class VideoProcessResult(
 
 /**
  * Runs the complete offline video subtitle pipeline:
- * decode audio -> Vosk speech recognition with timings -> translation -> SRT file in Downloads.
+ * decode audio -> speech recognition with timings -> translation -> SRT file in Downloads.
  */
 class VideoSubtitleProcessor(private val context: Context) {
 
@@ -46,17 +49,29 @@ class VideoSubtitleProcessor(private val context: Context) {
         onStage(VideoStage.PREPARING, 0, "در حال بارگذاری مدل صوتی ${speechModel.title}…")
         val segments = Collections.synchronizedList(ArrayList<SpeechSegment>())
         val decodeProgress = AtomicInteger(0)
-        val engine = VoskEngine(
-            modelDir = modelDir,
-            onPartial = { partial ->
-                onStage(
-                    VideoStage.TRANSCRIBING,
-                    decodeProgress.get(),
-                    "در حال تشخیص گفتار: ${partial.takeLast(70)}"
-                )
-            },
-            onFinal = { segment -> segments.add(segment) }
-        )
+        val onPartial: (String) -> Unit = { partial ->
+            onStage(
+                VideoStage.TRANSCRIBING,
+                decodeProgress.get(),
+                "در حال تشخیص گفتار: ${partial.takeLast(70)}"
+            )
+        }
+        val onFinal: (SpeechSegment) -> Unit = { segment -> segments.add(segment) }
+        // Video subtitles must use the same engine as the selected speech model.
+        val engine: SpeechEngine = if (speechModel.engine == SpeechEngineType.SHERPA) {
+            SherpaEngine(
+                modelDir = modelDir,
+                onPartial = onPartial,
+                onFinal = onFinal,
+                modelType = speechModel.modelType ?: "zipformer2"
+            )
+        } else {
+            VoskEngine(
+                modelDir = modelDir,
+                onPartial = onPartial,
+                onFinal = onFinal
+            )
+        }
         try {
             engine.load()
             currentCoroutineContext().ensureActive()
