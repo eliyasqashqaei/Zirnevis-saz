@@ -1,6 +1,8 @@
 package com.farsisub.app.ui
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -50,6 +52,7 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
     private lateinit var etTest: EditText
     private lateinit var btnTestTranslate: MaterialButton
     private lateinit var tvTestResult: TextView
+    private lateinit var btnOpenGeminiKeyPage: MaterialButton
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -77,6 +80,7 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
         etTest = view.findViewById(R.id.etTest)
         btnTestTranslate = view.findViewById(R.id.btnTestTranslate)
         tvTestResult = view.findViewById(R.id.tvTestResult)
+        btnOpenGeminiKeyPage = view.findViewById(R.id.btnOpenGeminiKeyPage)
 
         rgTranslationMode.setOnCheckedChangeListener { _, checkedId ->
             if (!binding) {
@@ -101,6 +105,21 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
             updateProviderViews()
         }
         btnTestTranslate.setOnClickListener { runTest() }
+        btnOpenGeminiKeyPage.setOnClickListener {
+            try {
+                val intent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://aistudio.google.com/apikey")
+                )
+                startActivity(intent)
+            } catch (t: Throwable) {
+                Toast.makeText(
+                    requireContext(),
+                    "باز کردن مرورگر ممکن نشد. این نشانی را در مرورگر باز کنید: aistudio.google.com/apikey",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
 
         bindSettings()
         refreshSttStatus()
@@ -181,7 +200,7 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
         val online = prefs.translationMode == TranslationMode.ONLINE
         layoutOnlineProviders.visibility = if (online) View.VISIBLE else View.GONE
         tvModeNote.text = if (!online) {
-            "ترجمه کاملاً روی گوشی انجام می‌شود. موتور آفلاین (ML Kit یا ONNX M2M100) را از بخش «مدل‌ها» انتخاب و مدل را دانلود کنید. پس از دانلود به اینترنت نیاز ندارد. مدل‌های ML Kit به سرویس‌های Google Play نیاز دارند؛ ONNX یک مدل حدود ۶۳۵ مگابایتی برای همهٔ زبان‌ها است و کندتر کار می‌کند."
+            "ترجمه کاملاً روی گوشی انجام می‌شود. مدل آفلاین را از بخش «مدل‌ها» انتخاب و دانلود کنید: ML Kit (سبک، حدود ۳۰ مگابایت برای هر زبان و نیازمند Google Play)، Marian انگلیسی←فارسی (حدود ۸۲ مگابایت و سریع) یا M2M100 چندزبانه (حدود ۶۳۵ مگابایت، بدون Google Play). فقط یک مدل ترجمه در هر لحظه انتخاب می‌شود. اگر گفتار فارسی باشد، نیازی به ترجمه نیست و متن همان‌طور نمایش داده می‌شود."
         } else {
             "متن تشخیص‌داده‌شده برای ترجمه به سرویس آنلاین انتخابی فرستاده می‌شود. در صورت خطا یا پایان زمان، سرویس‌های جایگزین سریع امتحان می‌شوند و اگر هیچ‌کدام پاسخ ندهند، خطای واضح فارسی نمایش داده می‌شود."
         }
