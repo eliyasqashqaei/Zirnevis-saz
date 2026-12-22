@@ -30,7 +30,9 @@ data class SpeechModel(
     val engine: SpeechEngineType = SpeechEngineType.VOSK,
     val archiveName: String? = null,
     val modelType: String? = null,
-    /** Files downloaded one by one (used by Hugging Face models). Empty for archive models. */
+    /** Files downloaded one by one (used by Hugging Face models)
+
+    Empty for archive models. */
     val files: List<RemoteFile> = emptyList(),
     /** Model web page shown to the user when there is no single archive link. */
     val pageUrl: String? = null,
@@ -57,57 +59,21 @@ object SpeechModels {
     private const val SHERPA_BASE_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
 
     val languages: List<SpeechLanguage> = listOf(
-        SpeechLanguage("fa", "فارسی", "Persian"),
         SpeechLanguage("en", "انگلیسی", "English"),
         SpeechLanguage("de", "آلمانی", "German"),
+        SpeechLanguage("fr", "فرانسوی", "French"),
         SpeechLanguage("es", "اسپانیایی", "Spanish"),
+        SpeechLanguage("it", "ایتالیایی", "Italian"),
+        SpeechLanguage("pt", "پرتغالی", "Portuguese"),
+        SpeechLanguage("ru", "روسی", "Russian"),
+        SpeechLanguage("ar", "عربی", "Arabic"),
+        SpeechLanguage("zh", "چینی", "Chinese"),
         SpeechLanguage("tr", "ترکی", "Turkish"),
         SpeechLanguage("ja", "ژاپنی", "Japanese"),
         SpeechLanguage("ko", "کره‌ای", "Korean")
     )
 
     val all: List<SpeechModel> = listOf(
-        // ---------------------------------------------------------- Persian (Persian -> Persian)
-        SpeechModel(
-            id = "fa-nava-nano",
-            languageCode = "fa",
-            title = "فارسی — Nava Nano v1 (Sherpa-ONNX، زنده و سریع)",
-            description = "مدل جدید و سبک تشخیص گفتار فارسی (حدود ۷۳ مگابایت) که روی گوشی و بدون اینترنت کار می‌کند. " +
-                "برای زیرنویس فارسی ویدئوها یا تبدیل گفتار فارسی به متن مناسب است. زیرنویس این مدل به فارسی است و ترجمه‌ای لازم نیست.",
-            sizeLabel = "حدود ۷۳ مگابایت",
-            url = null,
-            engine = SpeechEngineType.SHERPA,
-            archiveName = "nava-nano",
-            modelType = "zipformer2",
-            files = listOf(
-                RemoteFile("https://huggingface.co/Nimruz/Nava-Nano-v1/resolve/main/q8/encoder.int8.onnx", "encoder.onnx", 70_489_381L),
-                RemoteFile("https://huggingface.co/Nimruz/Nava-Nano-v1/resolve/main/q8/decoder.int8.onnx", "decoder.onnx", 1_333_331L),
-                RemoteFile("https://huggingface.co/Nimruz/Nava-Nano-v1/resolve/main/q8/joiner.int8.onnx", "joiner.onnx", 1_058_251L),
-                RemoteFile("https://huggingface.co/Nimruz/Nava-Nano-v1/resolve/main/q8/tokens.txt", "tokens.txt", 29_118L)
-            ),
-            pageUrl = "https://huggingface.co/Nimruz/Nava-Nano-v1",
-            matchHints = listOf("nava-nano", "nava_nano", "navanano")
-        ),
-        SpeechModel(
-            id = "fa-rizeh",
-            languageCode = "fa",
-            title = "فارسی — Shenava Rizeh v1.6 (Sherpa-ONNX، سبک و دقیق)",
-            description = "مدل ۶۰ میلیون پارامتری Zipformer2 مخصوص فارسی با حجم حدود ۶۵ مگابایت. روی گوشی‌های معمولی سریع است و " +
-                "برای گفتار روزمره و ویدئوهای فارسی دقت خوبی دارد. زیرنویس این مدل به فارسی است و ترجمه‌ای لازم نیست.",
-            sizeLabel = "حدود ۶۵ مگابایت",
-            url = null,
-            engine = SpeechEngineType.SHERPA,
-            archiveName = "shenava-rizeh-streaming",
-            modelType = "zipformer2",
-            files = listOf(
-                RemoteFile("https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx/resolve/main/streaming/encoder.int8.onnx", "encoder.onnx", 62_559_650L),
-                RemoteFile("https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx/resolve/main/decoder.int8.onnx", "decoder.onnx", 1_349_262L),
-                RemoteFile("https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx/resolve/main/joiner.int8.onnx", "joiner.onnx", 1_074_556L),
-                RemoteFile("https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx/resolve/main/tokens.txt", "tokens.txt", 24_255L)
-            ),
-            pageUrl = "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-sherpa-onnx",
-            matchHints = listOf("shenava-rizeh", "shenava_rizeh", "rizeh", "shenava")
-        ),
         SpeechModel(
             id = "en-small",
             languageCode = "en",
@@ -222,6 +188,87 @@ object SpeechModels {
             description = "تشخیص گفتار کره‌ای برای گوشی‌های معمولی.",
             sizeLabel = "حدود ۸۲ مگابایت",
             url = VOSK_BASE_URL + "vosk-model-small-ko-0.22.zip"
+        ),
+        SpeechModel(
+            id = "fr-small",
+            languageCode = "fr",
+            title = "فرانسوی — Vosk مدل کوچک (vosk-model-small-fr-0.22)",
+            description = "تشخیص گفتار فرانسوی برای گوشی‌های معمولی.",
+            sizeLabel = "حدود ۴۲ مگابایت",
+            url = VOSK_BASE_URL + "vosk-model-small-fr-0.22.zip"
+        ),
+        SpeechModel(
+            id = "sherpa-fr-kroko",
+            languageCode = "fr",
+            title = "فرانسوی — Sherpa-ONNX Zipformer Kroko (دقت بالا)",
+            description = "مدل Kroko برای گفتار فرانسوی، قوی‌تر از Vosk و مناسب گوشی‌های ۶۴ بیتی (arm64). پس از دانلود کاملاً آفلاین کار می‌کند.",
+            sizeLabel = "حدود ۵۷ مگابایت",
+            url = SHERPA_BASE_URL + "sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06.tar.bz2",
+            engine = SpeechEngineType.SHERPA,
+            archiveName = "sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06.tar.bz2",
+            modelType = "zipformer2"
+        ),
+        SpeechModel(
+            id = "it-small",
+            languageCode = "it",
+            title = "ایتالیایی — Vosk مدل کوچک (vosk-model-small-it-0.22)",
+            description = "تشخیص گفتار ایتالیایی برای گوشی‌های معمولی.",
+            sizeLabel = "حدود ۴۹ مگابایت",
+            url = VOSK_BASE_URL + "vosk-model-small-it-0.22.zip"
+        ),
+        SpeechModel(
+            id = "pt-small",
+            languageCode = "pt",
+            title = "پرتغالی — Vosk مدل کوچک (vosk-model-small-pt-0.3)",
+            description = "تشخیص گفتار پرتغالی برای گوشی‌های معمولی.",
+            sizeLabel = "حدود ۳۲ مگابایت",
+            url = VOSK_BASE_URL + "vosk-model-small-pt-0.3.zip"
+        ),
+        SpeechModel(
+            id = "ru-small",
+            languageCode = "ru",
+            title = "روسی — Vosk مدل کوچک (vosk-model-small-ru-0.22)",
+            description = "تشخیص گفتار روسی برای گوشی‌های معمولی.",
+            sizeLabel = "حدود ۴۶ مگابایت",
+            url = VOSK_BASE_URL + "vosk-model-small-ru-0.22.zip"
+        ),
+        SpeechModel(
+            id = "sherpa-ru-small",
+            languageCode = "ru",
+            title = "روسی — Sherpa-ONNX Zipformer کوچک (سریع و سبک)",
+            description = "مدل streaming Zipformer برای گفتار روسی با حجم کم و سرعت بالا. مناسب گوشی‌های ۶۴ بیتی (arm64).",
+            sizeLabel = "حدود ۲۴ مگابایت",
+            url = SHERPA_BASE_URL + "sherpa-onnx-streaming-zipformer-small-ru-vosk-int8-2025-08-16.tar.bz2",
+            engine = SpeechEngineType.SHERPA,
+            archiveName = "sherpa-onnx-streaming-zipformer-small-ru-vosk-int8-2025-08-16.tar.bz2",
+            modelType = "zipformer2"
+        ),
+        SpeechModel(
+            id = "ar-large",
+            languageCode = "ar",
+            title = "عربی — Vosk مدل MGB2 (vosk-model-ar-mgb2-0.4)",
+            description = "مدل عربی Vosk با دقت خوب. حجم بیشتر است؛ برای دانلود به Wi-Fi و فضای خالی کافی نیاز دارد.",
+            sizeLabel = "حدود ۳۳۳ مگابایت",
+            url = VOSK_BASE_URL + "vosk-model-ar-mgb2-0.4.zip"
+        ),
+        SpeechModel(
+            id = "zh-small",
+            languageCode = "zh",
+            title = "چینی — Vosk مدل کوچک (vosk-model-small-cn-0.22)",
+            description = "تشخیص گفتار چینی ماندارین برای گوشی‌های معمولی.",
+            sizeLabel = "حدود ۴۴ مگابایت",
+            url = VOSK_BASE_URL + "vosk-model-small-cn-0.22.zip"
+        ),
+        SpeechModel(
+            id = "sherpa-zh",
+            languageCode = "zh",
+            title = "چینی — Sherpa-ONNX Zipformer (دقت بالا)",
+            description = "مدل streaming Zipformer چینی ماندارین با دقت بالا. مناسب گوشی‌های ۶۴ بیتی (arm64).",
+            sizeLabel = "حدود ۱۳۳ مگابایت",
+            url = SHERPA_BASE_URL + "sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30.tar.bz2",
+            engine = SpeechEngineType.SHERPA,
+            archiveName = "sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30.tar.bz2",
+            modelType = "zipformer2"
         )
     )
 
