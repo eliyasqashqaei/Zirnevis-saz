@@ -11,8 +11,8 @@ android {
         applicationId 'com.farsisub.app'
         minSdk 28
         targetSdk 34
-        versionCode 8
-        versionName '1.2.5'
+        versionCode 9
+        versionName '1.2.6'
 
         // Vosk ships native libraries for ARM and x86_64.
         ndk {
@@ -51,7 +51,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            // sherpa-onnx also bundles libonnxruntime.so (same 1.27 branch); keep one copy.
+            // sherpa-onnx also bundles libonnxruntime.so (1.27.1); keep one copy.
             pickFirsts += ['**/libc++_shared.so', '**/libonnxruntime.so']
         }
         resources {
@@ -98,7 +98,8 @@ dependencies {
     implementation 'com.google.mlkit:translate:17.0.3'
 
     // Second offline translation engine: ONNX Runtime models (M2M100, Marian).
-    // Must match the ONNX Runtime native library bundled with sherpa-onnx (1.27.x).
+    // sherpa-onnx bundles libonnxruntime.so 1.27.1; the JNI bridge below is patched
+    // to ask for the same VERS_1.27.1 symbol version (see tasks at the end of file).
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'
 
     // Needed to extract Sherpa tar.bz2 model archives on the phone (bundled jars avoid
@@ -107,4 +108,27 @@ dependencies {
 
     // Used to scan a folder chosen by the user for manually downloaded models.
     implementation 'androidx.documentfile:documentfile:1.0.1'
+}
+
+// The sherpa-onnx AAR bundles libonnxruntime.so 1.27.1, while Maven's
+// onnxruntime-android 1.27.0 ships a JNI bridge that asks for VERS_1.27.0.
+// Without this patch Android cannot load the JNI bridge ("cannot locate symbol
+// OrtGetApiBase") and every offline ONNX translation fails. Patch the JNI
+// bridge's symbol version requirement before the libraries are packaged.
+tasks.configureEach { task ->
+    if (task.name ==~ /merge.*NativeLibs/) {
+        def scriptFile = rootProject.file('tools/patch_ort_jni.py')
+        task.doLast {
+            if (!scriptFile.exists()) {
+                throw new GradleException('tools/patch_ort_jni.py is missing')
+            }
+            task.outputs.files.files.each { outputFile ->
+                if (outputFile.exists()) {
+                    exec {
+                        commandLine 'python3', scriptFile.absolutePath, outputFile.absolutePath
+                    }
+                }
+            }
+        }
+    }
 }
