@@ -53,7 +53,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="دو موتور آفلاین دارید: Vosk و Sherpa-ONNX (Zipformer). مدل کوچک انگلیسی Vosk داخل APK است و مدل‌های بیشتر (Vosk برای زبان‌های مختلف، Sherpa-ONNX قوی‌تر برای انگلیسی، آلمانی و اسپانیایی، و دو مدل فارسی Nava Nano و Shenava Rizeh) را از بخش «مدل‌ها» دانلود و با دکمهٔ «انتخاب مدل» انتخاب کنید."
+                    android:text="دو موتور آفلاین دارید: Vosk و Sherpa-ONNX (Zipformer). مدل کوچک انگلیسی Vosk داخل APK است. مدل‌های بیشتر برای انگلیسی، آلمانی، فرانسوی، اسپانیایی، ایتالیایی، پرتغالی، روسی، عربی، چینی، ترکی، ژاپنی و کره‌ای را از بخش «مدل‌ها» دانلود و با دکمهٔ «انتخاب مدل» انتخاب کنید."
                     android:textColor="@color/textSecondary"
                     android:textSize="14sp" />
 
