@@ -44,7 +44,7 @@ object OnnxModels {
         id = "onnx-m2m100",
         shortTitle = "M2M100 418M",
         title = "ONNX — M2M100 418M (چندزبانه ← فارسی)",
-        description = "مدل ترجمهٔ عصبی M2M100 روی گوشی. انگلیسی، آلمانی، اسپانیایی، ترکی، ژاپنی و کره‌ای را به فارسی ترجمه می‌کند. " +
+        description = "مدل ترجمهٔ عصبی M2M100 روی گوشی. انگلیسی، آلمانی، فرانسوی، اسپانیایی، ایتالیایی، پرتغالی، روسی، عربی، چینی، ترکی، ژاپنی و کره‌ای را به فارسی ترجمه می‌کند. " +
             "حجم حدود ۶۳۵ مگابایت؛ پس از دانلود کاملاً آفلاین کار می‌کند. برای دانلود به Wi-Fi و فضای خالی کافی نیاز دارید.",
         sizeLabel = "حدود ۶۳۵ مگابایت",
         licenseNote = "MIT",
@@ -59,7 +59,13 @@ object OnnxModels {
         sourceLangTokens = mapOf(
             "en" to "__en__",
             "de" to "__de__",
+            "fr" to "__fr__",
             "es" to "__es__",
+            "it" to "__it__",
+            "pt" to "__pt__",
+            "ru" to "__ru__",
+            "ar" to "__ar__",
+            "zh" to "__zh__",
             "tr" to "__tr__",
             "ja" to "__ja__",
             "ko" to "__ko__"
@@ -71,7 +77,7 @@ object OnnxModels {
         unkId = 3L,
         vocabSize = 128112,
         hiddenSize = 1024L,
-        languages = listOf("en", "de", "es", "tr", "ja", "ko")
+        languages = listOf("en", "de", "fr", "es", "it", "pt", "ru", "ar", "zh", "tr", "ja", "ko")
     )
 
     val marianEnFa = OnnxTranslationModel(
