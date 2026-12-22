@@ -35,7 +35,8 @@ class SherpaEngine(
                 it.isFile && it.name.startsWith(prefix, ignoreCase = true) &&
                     it.name.endsWith(".onnx", ignoreCase = true)
             }
-            ?.sortedBy { it.name }
+            // Prefer int8 quantized files (flat archives contain only one encoder file).
+            ?.sortedWith(compareBy({ if (it.name.contains("int8", ignoreCase = true)) 0 else 1 }, { it.name }))
             ?.firstOrNull()
 
     @Throws(Exception::class)
