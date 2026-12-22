@@ -65,7 +65,7 @@ jobs:
       - name: Build signed release APK
         shell: bash
         env:
-          VERSION: '1.2.5'
+          VERSION: '1.2.6'
         run: |
           set -euo pipefail
           gradle --no-daemon --stacktrace assembleRelease \
@@ -77,7 +77,7 @@ jobs:
       - name: Verify APK and bundle the real model
         shell: bash
         env:
-          VERSION: '1.2.5'
+          VERSION: '1.2.6'
         run: |
           set -euo pipefail
           APK=app/build/outputs/apk/release/app-release.apk
@@ -92,6 +92,13 @@ jobs:
           test "$ITEM_COUNT" -le 5
           unzip -l "$APK" | grep -q 'assets/vosk-model-en.zip'
           unzip -p "$APK" assets/vosk-model-en.zip | md5sum | grep -q '09ab50ccd62b674cbaa231b825f9c1cb'
+          # The ONNX Runtime JNI bridge must match sherpa-onnx's libonnxruntime.so
+          # (both must use the VERS_1.27.1 symbol version node).
+          rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck
+          unzip -o -q "$APK" 'lib/arm64-v8a/libonnxruntime*.so' -d /tmp/apkcheck
+          readelf -V /tmp/apkcheck/lib/arm64-v8a/libonnxruntime4j_jni.so | grep -q 'VERS_1.27.1'
+          strings /tmp/apkcheck/lib/arm64-v8a/libonnxruntime.so | grep -qx '1.27.1'
+          echo "ONNX Runtime native version check passed"
           mkdir -p dist
           cp "$APK" "dist/FarsiSub-v$VERSION.apk"
           (cd dist && sha256sum "FarsiSub-v$VERSION.apk" > "FarsiSub-v$VERSION.apk.sha256")
@@ -101,10 +108,10 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FarsiSub-v1.2.5-apk
+          name: FarsiSub-v1.2.6-apk
           path: |
-            dist/FarsiSub-v1.2.5.apk
-            dist/FarsiSub-v1.2.5.apk.sha256
+            dist/FarsiSub-v1.2.6.apk
+            dist/FarsiSub-v1.2.6.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -114,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-          VERSION: '1.2.5'
+          VERSION: '1.2.6'
         run: |
           set -euo pipefail
           if gh release view "$TAG" > /dev/null 2>&1; then
