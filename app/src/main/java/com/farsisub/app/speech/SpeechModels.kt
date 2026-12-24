@@ -9,7 +9,8 @@ data class SpeechLanguage(
 
 enum class SpeechEngineType(val title: String) {
     VOSK("Vosk"),
-    SHERPA("Sherpa-ONNX (Zipformer)")
+    SHERPA("Sherpa-ONNX (Zipformer)"),
+    ONLINE("آنلاین (Gemini Transcribe)")
 }
 
 /**
@@ -37,26 +38,34 @@ data class SpeechModel(
     /** Model web page shown to the user when there is no single archive link. */
     val pageUrl: String? = null,
     /** Extra folder/file name hints used when the user places a folder in the main folder. */
-    val matchHints: List<String> = emptyList()
+    val matchHints: List<String> = emptyList(),
+    /** Number of audio features expected by the model (Zipformer 80, Nemotron 128). */
+    val featureDim: Int = 80,
+    /** Several language entries can share the same folder on disk (multilingual models). */
+    val sharedStorageId: String? = null
 ) {
     val isBundled: Boolean get() = assetName != null
+    val isOnline: Boolean get() = engine == SpeechEngineType.ONLINE
 
     /** Direct download address shown to the user and opened by ADM or a browser. */
     val downloadUrl: String?
-        get() = url ?: pageUrl
+        get() = if (isOnline) null else url ?: pageUrl
             ?: if (assetName != null) "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip" else null
 
     /** File name expected in the shared import folder. */
     val archiveFileName: String
         get() = archiveName ?: url?.substringAfterLast('/')
             ?: pageUrl?.trimEnd('/')?.substringAfterLast('/')
-            ?: "vosk-model-small-en-us-0.15.zip"
+            ?: if (assetName != null) "vosk-model-small-en-us-0.15.zip" else "$id.zip"
 }
 
 object SpeechModels {
     const val DEFAULT_ID = "en-small"
     private const val VOSK_BASE_URL = "https://alphacephei.com/vosk/models/"
     private const val SHERPA_BASE_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
+    private const val NEMOTRON_ARCHIVE =
+        "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2"
+    private val MULTILINGUAL_CODES = listOf("en", "de", "fr", "es", "it", "pt", "ru", "ar", "zh", "tr", "ja", "ko")
 
     val languages: List<SpeechLanguage> = listOf(
         SpeechLanguage("en", "انگلیسی", "English"),
@@ -270,7 +279,49 @@ object SpeechModels {
             archiveName = "sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30.tar.bz2",
             modelType = "zipformer2"
         )
-    )
+    ) + MULTILINGUAL_CODES.map { nemotronModel(it) } + MULTILINGUAL_CODES.map { onlineModel(it) }
+
+    /** Nemotron 3.5 Streaming is one multilingual model shared by all language entries. */
+    private fun nemotronModel(code: String): SpeechModel {
+        val persian = language(code).persianName
+        val zhNote = if (code == "zh") {
+            " چینی در دستهٔ پوشش گسترده است و دقتش از زبان‌های اصلی کمتر است."
+        } else ""
+        return SpeechModel(
+            id = "nemotron-3.5-$code",
+            languageCode = code,
+            title = "$persian — Nemotron 3.5 Streaming 0.6B (چندزبانه)",
+            description = "مدل قوی NVIDIA Nemotron 3.5 برای ۱۹ زبان؛ یک بار دانلود برای همهٔ زبان‌ها مشترک است. " +
+                "زبان گفتار خودکار تشخیص داده می‌شود و برای ترجمه، زبان همین کارت به کار می‌رود.$zhNote",
+            sizeLabel = "حدود ۴۵۳ مگابایت (مشترک بین زبان‌ها)",
+            url = SHERPA_BASE_URL + NEMOTRON_ARCHIVE,
+            engine = SpeechEngineType.SHERPA,
+            archiveName = NEMOTRON_ARCHIVE,
+            // Empty modelType lets sherpa-onnx auto-detect the NeMo transducer.
+            modelType = "",
+            featureDim = 128,
+            sharedStorageId = "nemotron-3.5-multilingual",
+            matchHints = listOf("nemotron-3.5-asr-streaming", "nemotron-3.5")
+        )
+    }
+
+    /** Online Gemini speech-to-text. Needs internet (VPN in some regions) and a Gemini API key. */
+    private fun onlineModel(code: String): SpeechModel {
+        val persian = language(code).persianName
+        return SpeechModel(
+            id = "gemini-online-$code",
+            languageCode = code,
+            title = "$persian — آنلاین Gemini Transcribe (۹۳ زبان)",
+            description = "تشخیص گفتار آنلاین با مدل gemini-3.5-transcribe گوگل. به اینترنت (در ایران احتمالاً VPN) " +
+                "و کلید رایگان Gemini در بخش «موتور» نیاز دارد. صدا هر چند ثانیه به Google فرستاده می‌شود و متن " +
+                "برمی‌گردد؛ خروجی نیمه‌کاره ندارد. زبان گفتار خودکار تشخیص داده می‌شود و ترجمه با زبان همین کارت انجام می‌شود.",
+            sizeLabel = "بدون دانلود (آنلاین)",
+            url = null,
+            engine = SpeechEngineType.ONLINE,
+            // Empty asset marks the row as "no download needed" for the models screen.
+            assetName = ""
+        )
+    }
 
     fun byId(id: String?): SpeechModel =
         all.firstOrNull { it.id == id } ?: all.first { it.id == DEFAULT_ID }
