@@ -35,12 +35,14 @@ import com.farsisub.app.audio.MicAudioSource
 import com.farsisub.app.audio.PcmAudioSource
 import com.farsisub.app.audio.PlaybackAudioSource
 import com.farsisub.app.overlay.OverlayController
+import com.farsisub.app.speech.GeminiEngine
 import com.farsisub.app.speech.SherpaEngine
 import com.farsisub.app.speech.SpeechEngine
 import com.farsisub.app.speech.SpeechEngineType
 import com.farsisub.app.speech.SpeechModelManager
 import com.farsisub.app.speech.SpeechModelMissingException
 import com.farsisub.app.speech.SpeechModels
+import com.farsisub.app.speech.SpeechSegment
 import com.farsisub.app.speech.VoskEngine
 import com.farsisub.app.translate.TranslationErrorKind
 import com.farsisub.app.translate.TranslationException
@@ -338,23 +340,35 @@ class SubtitleService : Service() {
         sessionJob = serviceScope.launch {
             try {
                 val modelDir = withContext(Dispatchers.IO) {
-                    SpeechModelManager.ensureInstalled(applicationContext, selectedModel.id)
+                    if (selectedModel.engine == SpeechEngineType.ONLINE) applicationContext.filesDir
+                    else SpeechModelManager.ensureInstalled(applicationContext, selectedModel.id)
                 }
                 if (!sessionActive) return@launch
 
                 val engine = withContext(Dispatchers.Default) {
-                    val created: SpeechEngine = if (selectedModel.engine == SpeechEngineType.SHERPA) {
-                        SherpaEngine(
-                            modelDir = modelDir,
-                            onPartial = { text -> serviceScope.launch { handlePartial(text) } },
-                            onFinal = { segment -> serviceScope.launch { handleFinal(segment.text) } },
-                            modelType = selectedModel.modelType ?: "zipformer2"
+                    val onPartial: (String) -> Unit = { text -> serviceScope.launch { handlePartial(text) } }
+                    val onFinal: (SpeechSegment) -> Unit = { segment ->
+                        serviceScope.launch { handleFinal(segment.text) }
+                    }
+                    val created: SpeechEngine = when (selectedModel.engine) {
+                        SpeechEngineType.ONLINE -> GeminiEngine(
+                            apiKey = prefs.geminiApiKey,
+                            languageCode = selectedModel.languageCode,
+                            onPartial = onPartial,
+                            onFinal = onFinal
                         )
-                    } else {
-                        VoskEngine(
+                        SpeechEngineType.SHERPA -> SherpaEngine(
                             modelDir = modelDir,
-                            onPartial = { text -> serviceScope.launch { handlePartial(text) } },
-                            onFinal = { segment -> serviceScope.launch { handleFinal(segment.text) } }
+                            onPartial = onPartial,
+                            onFinal = onFinal,
+                            modelType = selectedModel.modelType ?: "zipformer2",
+                            featureDim = selectedModel.featureDim,
+                            streamLanguage = if (selectedModel.modelType == "") selectedModel.languageCode else null
+                        )
+                        SpeechEngineType.VOSK -> VoskEngine(
+                            modelDir = modelDir,
+                            onPartial = onPartial,
+                            onFinal = onFinal
                         )
                     }
                     created.also { it.load() }
