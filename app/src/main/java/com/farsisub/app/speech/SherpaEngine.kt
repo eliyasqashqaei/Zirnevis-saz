@@ -16,7 +16,10 @@ class SherpaEngine(
     private val modelDir: File,
     private val onPartial: (String) -> Unit,
     private val onFinal: (SpeechSegment) -> Unit,
-    private val modelType: String = "zipformer2"
+    private val modelType: String = "zipformer2",
+    private val featureDim: Int = 80,
+    /** Per-stream language for multilingual NeMo models (for example "en" or "ja"). */
+    private val streamLanguage: String? = null
 ) : SpeechEngine {
 
     private var recognizer: OnlineRecognizer? = null
@@ -64,14 +67,19 @@ class SherpaEngine(
             modelType = modelType
         )
         val config = OnlineRecognizerConfig(
-            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE.toInt(), featureDim = 80),
+            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE.toInt(), featureDim = featureDim),
             modelConfig = modelConfig,
             decodingMethod = "greedy_search",
             enableEndpoint = true
         )
         val loaded = OnlineRecognizer(assetManager = null, config = config)
         recognizer = loaded
-        stream = loaded.createStream()
+        val createdStream = loaded.createStream()
+        if (!streamLanguage.isNullOrBlank()) {
+            // Nemotron 3.5 accepts the language per stream; "auto" is used when empty.
+            runCatching { createdStream.setOption("language", streamLanguage) }
+        }
+        stream = createdStream
         lastFinalAt = System.currentTimeMillis()
     }
 
