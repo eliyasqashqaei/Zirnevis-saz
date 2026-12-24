@@ -45,7 +45,7 @@ object SpeechModelManager {
         return if (model.id == SpeechModels.DEFAULT_ID) {
             File(context.filesDir, "vosk-model-en")
         } else {
-            File(File(context.filesDir, "speech-models"), model.id)
+            File(File(context.filesDir, "speech-models"), model.sharedStorageId ?: model.id)
         }
     }
 
@@ -54,6 +54,7 @@ object SpeechModelManager {
      * used directly without copying; otherwise private storage is used.
      */
     fun modelDir(context: Context, model: SpeechModel): File {
+        if (model.engine == SpeechEngineType.ONLINE) return context.filesDir
         val override = Prefs(context.applicationContext).speechModelPath(model.id)
         if (!override.isNullOrBlank()) {
             val dir = File(override)
@@ -69,6 +70,7 @@ object SpeechModelManager {
     }
 
     fun isInstalled(context: Context, model: SpeechModel): Boolean {
+        if (model.engine == SpeechEngineType.ONLINE) return true
         val dir = modelDir(context, model)
         val defaultDir = defaultModelDir(context, model)
         if (dir.absolutePath == defaultDir.absolutePath) {
@@ -91,12 +93,14 @@ object SpeechModelManager {
             SpeechEngineType.VOSK ->
                 File(dir, "am/final.mdl").exists() && File(dir, "conf/model.conf").exists()
             SpeechEngineType.SHERPA -> hasSherpaFiles(fileNamesLower(dir))
+            SpeechEngineType.ONLINE -> true
         }
 
     /** Returns the usable model directory. Extracts the bundled asset if needed. */
     @Synchronized
     fun ensureInstalled(context: Context, modelId: String): File {
         val model = SpeechModels.byId(modelId)
+        if (model.engine == SpeechEngineType.ONLINE) return context.applicationContext.filesDir
         if (isInstalled(context, model)) return modelDir(context, model)
         val asset = model.assetName ?: throw SpeechModelMissingException(model)
         val defaultTarget = defaultModelDir(context, model)
@@ -113,7 +117,7 @@ object SpeechModelManager {
     }
 
     fun delete(context: Context, model: SpeechModel) {
-        if (model.isBundled) return
+        if (model.isBundled || model.engine == SpeechEngineType.ONLINE) return
         val dir = modelDir(context, model)
         runCatching { dir.deleteRecursively() }
         Prefs(context.applicationContext).setSpeechModelPath(model.id, null)
@@ -129,6 +133,9 @@ object SpeechModelManager {
         model: SpeechModel,
         onProgress: (downloadedBytes: Long, totalBytes: Long, percent: Int) -> Unit
     ): File = withContext(Dispatchers.IO) {
+        if (model.engine == SpeechEngineType.ONLINE) {
+            throw IOException("این مدل آنلاین است و نیازی به دانلود ندارد.")
+        }
         if (model.files.isNotEmpty()) {
             return@withContext downloadMultiFileModel(context.applicationContext, model, onProgress)
         }
@@ -320,7 +327,7 @@ object SpeechModelManager {
     fun matchModelForFile(fileNameRaw: String): SpeechModel? {
         val name = fileNameRaw.lowercase().trim()
         return SpeechModels.all
-            .filter { !it.isBundled }
+            .filter { !it.isBundled && it.engine != SpeechEngineType.ONLINE }
             .firstOrNull { model -> matchesModelName(name, model) }
     }
 
@@ -351,6 +358,7 @@ object SpeechModelManager {
                     doc.findFile("conf")?.findFile("model.conf") != null
             SpeechEngineType.SHERPA ->
                 hasSherpaFiles(doc.listFiles().mapNotNull { it.name?.lowercase() })
+            SpeechEngineType.ONLINE -> true
         }
 
     private fun findModelFolderInTree(doc: DocumentFile, model: SpeechModel, depth: Int): DocumentFile? {
@@ -608,7 +616,8 @@ object SpeechModelManager {
                 for (entry in children) {
                     if (entry.isDirectory) {
                         val combined = (ancestorNames + " " + entry.name).trim()
-                        val candidates = if (onlyModel != null) listOf(onlyModel) else SpeechModels.all
+                        val candidates = if (onlyModel != null) listOf(onlyModel) else
+                            SpeechModels.all.filter { it.engine != SpeechEngineType.ONLINE }
                         val dirModel = candidates.firstOrNull { candidate ->
                             !candidate.isBundled && hasStructure(entry, candidate) &&
                                 (onlyModel != null || matchesModelName(combined, candidate))
@@ -844,7 +853,7 @@ object SpeechModelManager {
                         // Sherpa archives contain a top-level folder plus test files. Keep
                         // only the files required by the recognizer.
                         val wanted = baseName in SHERPA_FILES ||
-                            (baseName.endsWith(".onnx") &&
+                            ((baseName.endsWith(".onnx") || baseName.endsWith(".data")) &&
                                 (baseName.startsWith("encoder") || baseName.startsWith("decoder") || baseName.startsWith("joiner")))
                         if (wanted) {
                             val outFile = File(target, baseName)
