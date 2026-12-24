@@ -82,7 +82,7 @@ jobs:
             safe="${line//'%'/'%25'}"
             safe="${safe//$'\r'/}"
             echo "::error::${safe:0:900}"
-          done < <(grep -nE '^e: |error:|FAILED|Execution failed|What went wrong|Caused by|> Task' build.log | grep -vE '^[0-9]+:> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED|FROM-CACHE)$' | head -40 || true)
+          done < <(grep -nE '^e: |error:|error$|FAILED|Execution failed|What went wrong|Caused by' build.log | head -40 || true)
 
       - name: Verify APK and bundle the real model
         shell: bash
