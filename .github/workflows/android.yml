@@ -72,7 +72,18 @@ jobs:
             -Pandroid.injected.signing.store.file="$PWD/release.keystore" \
             -Pandroid.injected.signing.store.password=farsisub-release \
             -Pandroid.injected.signing.key.alias=farsisub \
-            -Pandroid.injected.signing.key.password=farsisub-release
+            -Pandroid.injected.signing.key.password=farsisub-release 2>&1 | tee build.log
+
+      - name: Show build errors in summary
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Build errors'
+            echo '```'
+            grep -nE '^e: |error:|FAILED|Execution failed|What went wrong|Caused by' build.log | head -80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify APK and bundle the real model
         shell: bash
