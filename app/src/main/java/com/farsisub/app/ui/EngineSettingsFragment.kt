@@ -17,6 +17,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.farsisub.app.Prefs
 import com.farsisub.app.R
+import com.farsisub.app.speech.SpeechEngineType
 import com.farsisub.app.speech.SpeechModelManager
 import com.farsisub.app.speech.SpeechModels
 import com.farsisub.app.translate.OnlineProvider
@@ -103,6 +104,7 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
         btnSaveProviderSettings.setOnClickListener {
             saveProviderFields(showToast = true)
             updateProviderViews()
+            refreshSttStatus()
         }
         btnTestTranslate.setOnClickListener { runTest() }
         btnOpenGeminiKeyPage.setOnClickListener {
@@ -184,12 +186,14 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
         val context = context ?: return
         val appContext = requireContext().applicationContext
         val model = SpeechModels.byId(prefs.speechModelId)
-        val ready = SpeechModelManager.isInstalled(appContext, model)
+        val online = model.engine == SpeechEngineType.ONLINE
+        val keyMissing = online && prefs.geminiApiKey.isBlank()
+        val ready = SpeechModelManager.isInstalled(appContext, model) && !keyMissing
         val language = SpeechModels.persianName(model.languageCode)
-        tvSttStatus.text = if (ready) {
-            "مدل انتخاب‌شده: ${model.title}\nزبان: $language — موتور: ${model.engine.title} — وضعیت: آماده (در حالت زنده و مستقل استفاده می‌شود)."
-        } else {
-            "مدل انتخاب‌شده: ${model.title}\nزبان: $language — موتور: ${model.engine.title} — وضعیت: آماده نیست؛ از بخش «مدل‌ها» دانلود یا انتخاب کنید."
+        tvSttStatus.text = when {
+            keyMissing -> "مدل انتخاب‌شده: ${model.title}\nزبان: $language — موتور: ${model.engine.title} — کلید Gemini وارد نشده است؛ آن را پایین در همین صفحه وارد و ذخیره کنید."
+            ready -> "مدل انتخاب‌شده: ${model.title}\nزبان: $language — موتور: ${model.engine.title} — وضعیت: آماده (در حالت زنده، مستقل و ویدیو استفاده می‌شود)."
+            else -> "مدل انتخاب‌شده: ${model.title}\nزبان: $language — موتور: ${model.engine.title} — وضعیت: آماده نیست؛ از بخش «مدل‌ها» دانلود یا انتخاب کنید."
         }
         tvSttStatus.setTextColor(
             ContextCompat.getColor(context, if (ready) R.color.success else R.color.error)
@@ -198,20 +202,25 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
 
     private fun updateModeViews() {
         val online = prefs.translationMode == TranslationMode.ONLINE
-        layoutOnlineProviders.visibility = if (online) View.VISIBLE else View.GONE
+        val sttOnline = SpeechModels.byId(prefs.speechModelId).engine == SpeechEngineType.ONLINE
+        layoutOnlineProviders.visibility = if (online || sttOnline) View.VISIBLE else View.GONE
+        val onlineSttNote = if (sttOnline) {
+            " برای تشخیص گفتار آنلاین (Gemini Transcribe) کلید Gemini را در پایین همین صفحه وارد و ذخیره کنید؛ این کلید برای صدا به متن هم استفاده می‌شود و به اینترنت (در ایران احتمالاً VPN) نیاز دارد."
+        } else ""
         tvModeNote.text = if (!online) {
-            "ترجمه کاملاً روی گوشی انجام می‌شود. مدل آفلاین را از بخش «مدل‌ها» انتخاب و دانلود کنید: ML Kit (سبک، حدود ۳۰ مگابایت برای هر زبان و نیازمند Google Play)، Marian انگلیسی←فارسی (حدود ۸۲ مگابایت و سریع) یا M2M100 چندزبانه (حدود ۶۳۵ مگابایت، بدون Google Play؛ انگلیسی، آلمانی، فرانسوی، اسپانیایی، ایتالیایی، پرتغالی، روسی، عربی، چینی، ترکی، ژاپنی و کره‌ای ← فارسی). فقط یک مدل ترجمه در هر لحظه انتخاب می‌شود."
+            "ترجمه کاملاً روی گوشی انجام می‌شود. مدل آفلاین را از بخش «مدل‌ها» انتخاب و دانلود کنید: ML Kit (سبک، حدود ۳۰ مگابایت برای هر زبان و نیازمند Google Play)، Marian انگلیسی←فارسی (حدود ۸۲ مگابایت و سریع) یا M2M100 چندزبانه (حدود ۶۳۵ مگابایت، بدون Google Play؛ انگلیسی، آلمانی، فرانسوی، اسپانیایی، ایتالیایی، پرتغالی، روسی، عربی، چینی، ترکی، ژاپنی و کره‌ای ← فارسی). فقط یک مدل ترجمه در هر لحظه انتخاب می‌شود.$onlineSttNote"
         } else {
-            "متن تشخیص‌داده‌شده برای ترجمه به سرویس آنلاین انتخابی فرستاده می‌شود. در صورت خطا یا پایان زمان، سرویس‌های جایگزین سریع امتحان می‌شوند و اگر هیچ‌کدام پاسخ ندهند، خطای واضح فارسی نمایش داده می‌شود."
+            "متن تشخیص‌داده‌شده برای ترجمه به سرویس آنلاین انتخابی فرستاده می‌شود. در صورت خطا یا پایان زمان، سرویس‌های جایگزین سریع امتحان می‌شوند و اگر هیچ‌کدام پاسخ ندهند، خطای واضح فارسی نمایش داده می‌شود.$onlineSttNote"
         }
         updateProviderViews()
     }
 
     private fun updateProviderViews() {
         val provider = prefs.onlineProvider
-        layoutGemini.visibility = if (provider == OnlineProvider.GEMINI) View.VISIBLE else View.GONE
+        val sttOnline = SpeechModels.byId(prefs.speechModelId).engine == SpeechEngineType.ONLINE
+        layoutGemini.visibility = if (provider == OnlineProvider.GEMINI || sttOnline) View.VISIBLE else View.GONE
         layoutLibre.visibility = if (provider == OnlineProvider.LIBRETRANSLATE) View.VISIBLE else View.GONE
-        tvProviderHint.text = when (provider) {
+        val providerHint = when (provider) {
             OnlineProvider.MYMEMORY ->
                 "بدون کلید. سقف رایگان روزانه دارد و جمله‌های بلند را تکه‌تکه ترجمه می‌کند. اگر در دسترس نباشد، Google امتحان می‌شود."
             OnlineProvider.GOOGLE ->
@@ -221,6 +230,9 @@ class EngineSettingsFragment : Fragment(R.layout.fragment_engine_settings) {
             OnlineProvider.LIBRETRANSLATE ->
                 "به آدرس کامل یک سرور سازگار با LibreTranslate (با HTTPS) نیاز دارد. سرور رسمی libretranslate.com کلید می‌خواهد؛ می‌توانید نسخهٔ خودمیزبان را وارد کنید."
         }
+        tvProviderHint.text = if (sttOnline) {
+            "$providerHint\nبرای تشخیص گفتار آنلاین Gemini، کلید Gemini را در کادر پایین وارد و ذخیره کنید."
+        } else providerHint
     }
 
     private fun runTest() {
