@@ -75,9 +75,10 @@ class SherpaEngine(
         val loaded = OnlineRecognizer(assetManager = null, config = config)
         recognizer = loaded
         val createdStream = loaded.createStream()
-        if (!streamLanguage.isNullOrBlank()) {
+        val language = streamLanguage
+        if (!language.isNullOrBlank()) {
             // Nemotron 3.5 accepts the language per stream; "auto" is used when empty.
-            runCatching { createdStream.setOption("language", streamLanguage) }
+            runCatching { createdStream.setOption("language", language) }
         }
         stream = createdStream
         lastFinalAt = System.currentTimeMillis()
