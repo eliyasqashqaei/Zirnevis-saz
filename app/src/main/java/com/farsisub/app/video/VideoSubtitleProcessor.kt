@@ -3,6 +3,7 @@ package com.farsisub.app.video
 import android.content.Context
 import android.net.Uri
 import com.farsisub.app.Prefs
+import com.farsisub.app.speech.GeminiEngine
 import com.farsisub.app.speech.SherpaEngine
 import com.farsisub.app.speech.SpeechEngine
 import com.farsisub.app.speech.SpeechEngineType
@@ -41,12 +42,19 @@ class VideoSubtitleProcessor(private val context: Context) {
         onStage: (VideoStage, Int, String) -> Unit
     ): VideoProcessResult = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
-        val modelDir = SpeechModelManager.modelDir(appContext, speechModel)
-        if (!SpeechModelManager.isInstalled(appContext, speechModel)) {
+        val prefs = Prefs(appContext)
+        val onlineSpeech = speechModel.engine == SpeechEngineType.ONLINE
+        val modelDir = if (onlineSpeech) appContext.filesDir else SpeechModelManager.modelDir(appContext, speechModel)
+        if (!onlineSpeech && !SpeechModelManager.isInstalled(appContext, speechModel)) {
             throw SpeechModelMissingException(speechModel)
         }
 
-        onStage(VideoStage.PREPARING, 0, "در حال بارگذاری مدل صوتی ${speechModel.title}…")
+        onStage(
+            VideoStage.PREPARING,
+            0,
+            if (onlineSpeech) "در حال آماده‌سازی تشخیص گفتار آنلاین Gemini…"
+            else "در حال بارگذاری مدل صوتی ${speechModel.title}…"
+        )
         val segments = Collections.synchronizedList(ArrayList<SpeechSegment>())
         val decodeProgress = AtomicInteger(0)
         val onPartial: (String) -> Unit = { partial ->
@@ -58,15 +66,22 @@ class VideoSubtitleProcessor(private val context: Context) {
         }
         val onFinal: (SpeechSegment) -> Unit = { segment -> segments.add(segment) }
         // Video subtitles must use the same engine as the selected speech model.
-        val engine: SpeechEngine = if (speechModel.engine == SpeechEngineType.SHERPA) {
-            SherpaEngine(
+        val engine: SpeechEngine = when (speechModel.engine) {
+            SpeechEngineType.ONLINE -> GeminiEngine(
+                apiKey = prefs.geminiApiKey,
+                languageCode = speechModel.languageCode,
+                onPartial = onPartial,
+                onFinal = onFinal
+            )
+            SpeechEngineType.SHERPA -> SherpaEngine(
                 modelDir = modelDir,
                 onPartial = onPartial,
                 onFinal = onFinal,
-                modelType = speechModel.modelType ?: "zipformer2"
+                modelType = speechModel.modelType ?: "zipformer2",
+                featureDim = speechModel.featureDim,
+                streamLanguage = if (speechModel.modelType == "") speechModel.languageCode else null
             )
-        } else {
-            VoskEngine(
+            SpeechEngineType.VOSK -> VoskEngine(
                 modelDir = modelDir,
                 onPartial = onPartial,
                 onFinal = onFinal
@@ -102,7 +117,6 @@ class VideoSubtitleProcessor(private val context: Context) {
             )
         }
 
-        val prefs = Prefs(appContext)
         val mode = prefs.translationMode
         val provider = prefs.onlineProvider
         val manager = TranslationManager(appContext)
